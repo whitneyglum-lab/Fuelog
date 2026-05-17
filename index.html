@@ -453,7 +453,10 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);fon
   <div class="coach-card">
     <div class="coach-lbl">
       🥑 Coach
-      <a class="coach-open-btn" href="https://claude.ai/chat/10a6caeb-0cf3-4c56-9668-fd1b3ea4706f" target="_blank">Open Coach →</a>
+      <span style="display:flex;gap:6px;align-items:center">
+        <button class="coach-open-btn" id="coach-export-btn" onclick="exportTodayToCoach()" style="background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3)">📋 Send Day →</button>
+        <a class="coach-open-btn" id="coach-link" href="#" target="_blank">Open Coach →</a>
+      </span>
     </div>
     <div class="coach-txt" id="coach-txt">Log your first meal and I'll guide you through the day.</div>
   </div>
@@ -681,8 +684,9 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);fon
     <div class="modal-handle"></div>
     <div class="modal-title">📜 Workout History</div>
     <div style="font-size:12px;color:var(--muted);margin-bottom:10px;line-height:1.4">Tap <b>✎</b> to jump to that session for editing. Tap <b>✕</b> to delete it permanently.</div>
-    <div id="history-list" style="max-height:60vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px"></div>
-    <button class="btn-full secondary" onclick="closeOverlay('overlay-history')" style="margin-top:10px">Done</button>
+    <div id="history-list" style="max-height:55vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px"></div>
+    <button class="btn-full secondary" onclick="exportWorkoutJournal()" style="margin-top:10px">📋 Export full journal to Coach</button>
+    <button class="btn-full secondary" onclick="closeOverlay('overlay-history')" style="margin-top:6px">Done</button>
   </div>
 </div>
 
@@ -1546,7 +1550,7 @@ function J(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v!=null?v
 function S(k,v){localStorage.setItem(k,JSON.stringify(v))}
 
 // ══ SERVICE WORKER ══
-const APP_VERSION='v84 · 2026-04-28';
+const APP_VERSION='v85 · 2026-04-28';
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('/Fuelog/sw.js').then(reg=>{
     swReg=reg;
@@ -1587,6 +1591,9 @@ async function forceRefresh(){
 // ══ INIT ══
 document.getElementById('today-date-sub').textContent=new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
 loadGoalsForm();renderSlots();render();buildWeek();renderSuppManager();renderNutrientToggles();applyToggles();updateDayHeader();
+// Wire the coach link from the constant so updating COACH_URL is the only
+// place we have to change to point at a different chat.
+(function(){const a=document.getElementById('coach-link');if(a)a.href=COACH_URL;})();
 // Load saved notes + burn
 const nEl=document.getElementById('daily-notes');if(nEl)nEl.value=dailyNotes;
 const bEl=document.getElementById('burn-inp');if(bEl){bEl.value=burnKcal||'';updateNetDisplay();}
@@ -1676,6 +1683,74 @@ function nowTime(){return new Date().toLocaleTimeString([],{hour:'2-digit',minut
 function openOverlay(id){document.getElementById(id).classList.add('open')}
 function closeOverlay(id){document.getElementById(id).classList.remove('open')}
 function toast(msg,dur=2500){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),dur)}
+
+// Copy a string to the clipboard. Tries the modern async API and falls
+// back to the legacy execCommand path for older mobile browsers / PWAs
+// where clipboard access is sometimes blocked.
+async function copyToClipboard(text){
+  try{
+    if(navigator.clipboard&&window.isSecureContext){
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  }catch{}
+  try{
+    const ta=document.createElement('textarea');
+    ta.value=text;ta.style.position='fixed';ta.style.opacity='0';
+    document.body.appendChild(ta);ta.select();
+    const ok=document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  }catch{return false;}
+}
+
+// Build a markdown-ish summary of today's food log + remaining budget so
+// the user can paste it into the coach chat for "what should I eat?" type
+// questions without re-typing everything by hand.
+function buildTodaySummary(){
+  const dateStr=new Date(getActiveDayKey()).toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+  const lines=[`# Food log — ${dateStr}`,''];
+  if(!entries.length){lines.push('_(nothing logged yet)_','');}
+  else{
+    const bySlot={};
+    entries.forEach(e=>{const s=e.slot||'other';(bySlot[s]=bySlot[s]||[]).push(e);});
+    ['breakfast','lunch','snack','dinner','other'].forEach(slot=>{
+      const items=bySlot[slot];if(!items||!items.length)return;
+      lines.push('## '+(SLOT_LABELS[slot]||slot.charAt(0).toUpperCase()+slot.slice(1)));
+      items.forEach(e=>{
+        const serv=e.serving?` (${e.serving})`:'';
+        const fiber=e.fiber?`, ${Math.round(e.fiber*10)/10}g fiber`:'';
+        lines.push(`- ${e.name}${serv} — ${Math.round(e.cal)} cal · ${Math.round((e.prot||0)*10)/10}g P · ${Math.round((e.carbs||0)*10)/10}g C · ${Math.round((e.fat||0)*10)/10}g F${fiber}`);
+      });
+      lines.push('');
+    });
+  }
+  const t=totals(entries);
+  const burn=+burnKcal||+goals.tdee||0;
+  lines.push('## Daily totals vs goals');
+  lines.push(`- Calories: ${Math.round(t.cal)} / ${goals.cal} (goal) · ${goals.cal-Math.round(t.cal)} left to goal`);
+  lines.push(`- Protein: ${Math.round(t.prot)} / ${goals.prot} g · ${Math.max(0,goals.prot-Math.round(t.prot))}g left`);
+  lines.push(`- Carbs: ${Math.round(t.carbs)} / ${goals.carbs} g`);
+  lines.push(`- Fat: ${Math.round(t.fat)} / ${goals.fat} g`);
+  lines.push(`- Fiber: ${Math.round(t.fiber)} / ${goals.fiber} g`);
+  lines.push('');
+  lines.push('## Budget');
+  lines.push(`- Burn today (${+burnKcal?'Garmin':'TDEE estimate'}): ${Math.round(burn)} kcal`);
+  lines.push(`- Deficit so far: ${Math.round(burn-t.cal)} kcal (burn − eaten)`);
+  return lines.join('\n');
+}
+
+async function exportTodayToCoach(){
+  const text=buildTodaySummary();
+  const ok=await copyToClipboard(text);
+  if(ok){
+    toast('Day copied → opening Coach',2500);
+    setTimeout(()=>{window.open(COACH_URL,'_blank');},600);
+  }else{
+    // Fallback: stash in a hidden textarea, let the user copy manually.
+    prompt('Copy this and paste into the Coach:',text);
+  }
+}
 
 function totals(arr){
   return arr.reduce((a,e)=>({cal:a.cal+(e.cal||0),prot:a.prot+(e.prot||0),carbs:a.carbs+(e.carbs||0),fat:a.fat+(e.fat||0),fiber:a.fiber+(e.fiber||0),vita:a.vita+(e.vita||0),iron:a.iron+(e.iron||0),sodium:a.sodium+(e.sodium||0),sugar:a.sugar+(e.sugar||0)}),{cal:0,prot:0,carbs:0,fat:0,fiber:0,vita:0,iron:0,sodium:0,sugar:0});
@@ -4535,6 +4610,83 @@ function saveMoveSession(s){
   renderWorkoutScreen();
 }
 
+// Format a single workout session as markdown — used by both the per-day
+// "Share with coach" button and the bulk export. Logged sets only; skipped
+// or empty sets are noted so the coach can see the whole picture.
+function formatWorkoutSession(s,verbose){
+  const dateStr=new Date(s.date).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'});
+  const lines=[`## ${s.dayName||'Workout'} — ${dateStr}`];
+  (s.exercises||[]).forEach(ex=>{
+    const sets=ex.sets||[];
+    const logged=sets.filter(x=>x.completed||+x.weight||+x.reps);
+    const skipped=sets.filter(x=>x.skipped).length;
+    if(!logged.length){lines.push(`- ${ex.name}: not logged${skipped?` (${skipped} skipped)`:''}`);return;}
+    const isMob=ex.type==='mobility';
+    const isTimed=!isMob&&/sec/i.test(String(ex.reps||''));
+    if(isMob){
+      const done=logged.filter(x=>x.completed).length;
+      lines.push(`- ${ex.name}: ${done} set${done===1?'':'s'} done${skipped?` (${skipped} skipped)`:''}`);
+      return;
+    }
+    const cells=logged.map(set=>{
+      const w=+set.weight||0,r=+set.reps||0;
+      if(isTimed)return `${w?w+'lb × ':''}${r}s`;
+      return `${w}×${r}`;
+    }).join(', ');
+    const muscle=verbose&&ex.muscle?` _(${ex.muscle})_`:'';
+    lines.push(`- ${ex.name}${muscle}: ${cells}${skipped?` (+${skipped} skipped)`:''}`);
+  });
+  return lines.join('\n');
+}
+
+async function exportWorkoutSessionToCoach(){
+  const s=activeWorkoutSession;
+  if(!s){toast('No session to export');return;}
+  const text=`# Workout session\n\n${formatWorkoutSession(s,true)}`;
+  const ok=await copyToClipboard(text);
+  if(ok){toast('Session copied → opening Coach',2500);setTimeout(()=>{window.open(COACH_URL,'_blank');},600);}
+  else prompt('Copy this and paste into the Coach:',text);
+}
+
+async function exportWorkoutJournal(){
+  if(!workoutSessions.length){toast('No sessions logged yet');return;}
+  const sorted=[...workoutSessions].sort((a,b)=>new Date(b.date)-new Date(a.date));
+  const text=`# Workout journal (${sorted.length} session${sorted.length===1?'':'s'})\n\n`+sorted.map(s=>formatWorkoutSession(s,false)).join('\n\n');
+  const ok=await copyToClipboard(text);
+  if(ok){toast('Journal copied → opening Coach',2500);setTimeout(()=>{window.open(COACH_URL,'_blank');},600);}
+  else prompt('Copy this and paste into the Coach:',text);
+}
+
+// Save the current session's exercise list back to the underlying routine
+// template, so future Day-N sessions start from this customised list.
+// Existing logged sessions are snapshots and are NOT modified — only the
+// template defaults change. Skipped for blank/custom templates (those have
+// their own "Save as template" flow).
+function saveAsDayDefault(){
+  const s=activeWorkoutSession;
+  if(!s||!s.dayId){toast('No active session');return;}
+  if(s.dayId==='blank'||(typeof s.dayId==='string'&&s.dayId.startsWith('tpl_'))){
+    toast('Use "Save as template" for custom days');return;
+  }
+  const routine=workoutRoutines.find(r=>r.id===s.dayId);
+  if(!routine){toast('Routine not found');return;}
+  const exCount=s.exercises.length;
+  const ok=confirm(`Save these ${exCount} exercises as the new defaults for "${routine.name}"?\n\n• Replaces the template (your existing logged sessions stay unchanged)\n• Future sessions of this Day will start with this list`);
+  if(!ok)return;
+  routine.exercises=s.exercises.map(ex=>({
+    name:ex.name,
+    type:ex.type,
+    sets:(ex.sets||[]).length||5,
+    reps:ex.reps,
+    rest:+ex.rest||90,
+    unit:ex.unit||'lbs',
+    pair:ex.pair||'',
+    muscle:ex.muscle||''
+  }));
+  S('fl_wkt_routines',workoutRoutines);
+  toast(`Saved as new ${routine.name} defaults ✓`,3000);
+}
+
 function deleteActiveSession(){
   const s=activeWorkoutSession;
   if(!s||!workoutSessions.includes(s)){toast('Nothing to delete — this is a preview.');return;}
@@ -4791,28 +4943,45 @@ function renderWorkoutBody(){
   //   editing a saved session → [Add ex] [Move] [Delete] [Done editing]
   //   logging today (not finished) → [Add ex] [Finish]
   //   draft preview → [Add ex]
+  // Show "Save as Day N default" whenever the session belongs to one of the
+  // default Day routines (day1..day5) and we're not in a locked view. Lets
+  // the user permanently customise a Day's exercise list (e.g. drop 2
+  // exercises so it's 6 instead of 8).
+  const isDefaultDay=s.dayId&&!isBlank&&!String(s.dayId).startsWith('tpl_');
+  const saveDefaultBtn=(isDefaultDay&&!locked&&s.exercises.length)
+    ?`<button class="btn-full secondary" data-wbtn="save-day-default" style="flex:1 1 100%;background:linear-gradient(135deg,var(--teal-bright),var(--lime));color:#fff;border:none">💾 Save as new ${s.dayName||'Day'} defaults</button>`
+    :'';
+  const exportBtn=!isDraft||s.exercises.some(e=>(e.sets||[]).some(x=>x.completed||+x.weight||+x.reps))
+    ?`<button class="btn-full secondary" data-wbtn="export-session" style="flex:1 1 100%">📋 Share session with Coach</button>`
+    :'';
   let buttons='';
   if(locked){
     buttons=`
       <button class="btn-full" data-wbtn="toggle-edit" style="flex:1 1 100%;background:var(--g-teal);color:#fff">✎ Edit session</button>
+      ${exportBtn}
       <button class="btn-full secondary" data-wbtn="move-session" style="flex:1 1 100%">📅 Move to different date / Day</button>
       <button class="btn-full" data-wbtn="delete-session" style="flex:1 1 100%;background:rgba(229,62,84,.08);color:var(--red);border:1px solid var(--red)">🗑 Delete this session</button>`;
   }else if(shouldLock&&savedSessionUnlocked){
     buttons=`
       <button class="btn-full secondary" data-wbtn="add-ex" style="flex:1 1 100%">+ Add exercise to this session</button>
+      ${saveDefaultBtn}
       ${isBlank&&s.exercises.length?`<button class="btn-full" data-wbtn="save-tpl" style="flex:1 1 100%;background:linear-gradient(135deg,var(--plum),var(--hotpink));color:#fff">💾 Save as a template</button>`:''}
+      ${exportBtn}
       <button class="btn-full secondary" data-wbtn="move-session" style="flex:1 1 100%">📅 Move to different date / Day</button>
       <button class="btn-full" data-wbtn="delete-session" style="flex:1 1 100%;background:rgba(229,62,84,.08);color:var(--red);border:1px solid var(--red)">🗑 Delete this session</button>
       <button class="btn-full" data-wbtn="toggle-edit" style="flex:1 1 100%;background:var(--g-teal);color:#fff">✓ Done editing</button>`;
   }else if(isDraft){
     buttons=`
       <button class="btn-full secondary" data-wbtn="add-ex" style="flex:1 1 100%">+ Add exercise to today</button>
+      ${saveDefaultBtn}
       ${isBlank&&s.exercises.length?`<button class="btn-full" data-wbtn="save-tpl" style="flex:1 1 100%;background:linear-gradient(135deg,var(--plum),var(--hotpink));color:#fff">💾 Save today as a template</button>`:''}`;
   }else{
     // Logging today, not yet finished
     buttons=`
       <button class="btn-full secondary" data-wbtn="add-ex" style="flex:1 1 100%">+ Add exercise to today</button>
+      ${saveDefaultBtn}
       ${isBlank&&s.exercises.length?`<button class="btn-full" data-wbtn="save-tpl" style="flex:1 1 100%;background:linear-gradient(135deg,var(--plum),var(--hotpink));color:#fff">💾 Save today as a template</button>`:''}
+      ${exportBtn}
       <button class="btn-full secondary" data-wbtn="delete-session" style="flex:1 1 100%;background:rgba(229,62,84,.05);color:var(--red);border:1px solid var(--red)">🗑 Delete this session</button>
       <button class="btn-full" data-wbtn="finish" style="flex:1 1 100%;background:var(--g-teal);color:#fff">✓ Finish workout</button>`;
   }
@@ -4836,6 +5005,8 @@ function renderWorkoutBody(){
       else if(kind==='move-session')openMoveSession();
       else if(kind==='delete-session')deleteActiveSession();
       else if(kind==='toggle-edit')toggleEditSavedSession();
+      else if(kind==='save-day-default')saveAsDayDefault();
+      else if(kind==='export-session')exportWorkoutSessionToCoach();
     });
   });
   // Only bind inline input handlers when NOT locked — locked cards are read-
