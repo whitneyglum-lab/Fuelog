@@ -1443,47 +1443,47 @@ let expandedExIdx=-1; // which exercise row is expanded in the workout view
 // ══ WORKOUT JOURNAL STATE ══
 const DEFAULT_WORKOUT_ROUTINES=[
   {id:'day1',name:'Day 1 · Lower Strength',exercises:[
-    {name:'Back Squat',type:'strength',sets:5,reps:'4-6',rest:180,unit:'lbs',pair:'A',muscle:'Quads, Glutes, Hamstrings'},
+    {name:'Back Squat',type:'strength',sets:5,reps:'4-6',rest:180,unit:'lbs',pair:'A',muscle:'Quads, Glutes, Hamstrings',target:145,strong:185},
     {name:'Dead Bug (or Bird Dog)',type:'mobility',sets:3,reps:'10',rest:0,unit:'none',pair:'A',muscle:'Core'},
-    {name:'Romanian Deadlift',type:'hypertrophy',sets:5,reps:'8-12',rest:90,unit:'lbs',pair:'B',muscle:'Hamstrings, Glutes'},
+    {name:'Romanian Deadlift',type:'hypertrophy',sets:5,reps:'8-12',rest:90,unit:'lbs',pair:'B',muscle:'Hamstrings, Glutes',target:115,strong:155},
     {name:'Hip Flexor Stretch (30s/side)',type:'mobility',sets:1,reps:'30 sec',rest:0,unit:'none',pair:'B',muscle:'Hip Flexors'},
-    {name:'Leg Press',type:'hypertrophy',sets:5,reps:'8-12',rest:90,unit:'lbs',pair:'C',muscle:'Quads, Glutes'},
+    {name:'Leg Press',type:'hypertrophy',sets:5,reps:'8-12',rest:90,unit:'lbs',pair:'C',muscle:'Quads, Glutes',target:340,strong:380},
     {name:'Seated Calf Raises',type:'hypertrophy',sets:5,reps:'12-15',rest:90,unit:'lbs',pair:'C',muscle:'Calves (soleus)'},
     {name:'Smith / Leverage Squat',type:'hypertrophy',sets:5,reps:'8-12',rest:90,unit:'lbs',pair:'D',muscle:'Quads, Glutes'},
     {name:'Decline Sit-Ups or Russian Twist',type:'hypertrophy',sets:5,reps:'12-15',rest:90,unit:'lbs',pair:'D',muscle:'Core, Abs'}
   ]},
   {id:'day2',name:'Day 2 · Upper Push & Tri',exercises:[
-    {name:'Barbell Bench Press',type:'strength',sets:5,reps:'4-6',rest:180,unit:'lbs',pair:'A',muscle:'Chest, Triceps, Front Delts'},
-    {name:'Lateral Raises',type:'hypertrophy',sets:5,reps:'12-15',rest:90,unit:'lbs',pair:'A',muscle:'Side Delts'},
-    {name:'Overhead Shoulder Press',type:'hypertrophy',sets:5,reps:'8-12',rest:90,unit:'lbs',pair:'B',muscle:'Front Delts, Triceps'},
+    {name:'Barbell Bench Press',type:'strength',sets:5,reps:'4-6',rest:180,unit:'lbs',pair:'A',muscle:'Chest, Triceps, Front Delts',target:105,strong:125},
+    {name:'Lateral Raises',type:'hypertrophy',sets:5,reps:'12-15',rest:90,unit:'lbs',pair:'A',muscle:'Side Delts',target:20,strong:30},
+    {name:'Overhead Shoulder Press',type:'hypertrophy',sets:5,reps:'8-12',rest:90,unit:'lbs',pair:'B',muscle:'Front Delts, Triceps',target:30,strong:40},
     {name:'Tricep Dips (stop 90°, upright)',type:'hypertrophy',sets:5,reps:'8-12',rest:90,unit:'lbs',pair:'B',muscle:'Triceps, Chest'},
-    {name:'Overhead DB Tricep Extension',type:'hypertrophy',sets:5,reps:'8-12',rest:90,unit:'lbs',pair:'C',muscle:'Triceps (long head)'},
-    {name:'Incline DB Press',type:'hypertrophy',sets:5,reps:'8-12',rest:90,unit:'lbs',pair:'C',muscle:'Upper Chest, Front Delts'}
+    {name:'Overhead DB Tricep Extension',type:'hypertrophy',sets:5,reps:'8-12',rest:90,unit:'lbs',pair:'C',muscle:'Triceps (long head)',target:25,strong:35},
+    {name:'Incline DB Press',type:'hypertrophy',sets:5,reps:'8-12',rest:90,unit:'lbs',pair:'C',muscle:'Upper Chest, Front Delts',target:35,strong:45}
   ]},
   {id:'day3',name:'Day 3 · Lower Hyp',exercises:[
-    {name:'Hip Thrusts (Smith)',type:'hypertrophy',sets:5,reps:'8-12',rest:90,unit:'lbs',pair:'A',muscle:'Glutes'},
+    {name:'Hip Thrusts (Smith)',type:'hypertrophy',sets:5,reps:'8-12',rest:90,unit:'lbs',pair:'A',muscle:'Glutes',target:145,strong:185},
     {name:'Hip Flexor Stretch (30s/side)',type:'mobility',sets:1,reps:'30 sec',rest:0,unit:'none',pair:'A',muscle:'Hip Flexors'},
     {name:'Standing Calf Raises',type:'hypertrophy',sets:5,reps:'12-15',rest:90,unit:'lbs',pair:'B',muscle:'Calves (gastroc)'},
-    {name:'Leg Curls (Seated)',type:'hypertrophy',sets:5,reps:'8-12',rest:90,unit:'lbs',pair:'B',muscle:'Hamstrings'},
-    {name:'Leg Extensions',type:'hypertrophy',sets:5,reps:'8-12',rest:90,unit:'lbs',pair:'C',muscle:'Quads'},
+    {name:'Leg Curls (Seated)',type:'hypertrophy',sets:5,reps:'8-12',rest:90,unit:'lbs',pair:'B',muscle:'Hamstrings',target:110,strong:130},
+    {name:'Leg Extensions',type:'hypertrophy',sets:5,reps:'8-12',rest:90,unit:'lbs',pair:'C',muscle:'Quads',target:75,strong:100},
     {name:'Weighted Plank',type:'hypertrophy',sets:3,reps:'30-60 sec',rest:90,unit:'lbs',pair:'C',muscle:'Core'},
     {name:'Glute Bridge Hold (posterior tilt)',type:'mobility',sets:3,reps:'10×3sec',rest:0,unit:'none',pair:'D',muscle:'Glutes, Core'}
   ]},
   {id:'day4',name:'Day 4 · Upper Pull',exercises:[
-    {name:'Deadlift',type:'strength',sets:5,reps:'4-6',rest:180,unit:'lbs',pair:'A',muscle:'Back, Hamstrings, Glutes, Traps'},
+    {name:'Deadlift',type:'strength',sets:5,reps:'4-6',rest:180,unit:'lbs',pair:'A',muscle:'Back, Hamstrings, Glutes, Traps',target:155,strong:195},
     {name:'EZ Bar Curls',type:'hypertrophy',sets:5,reps:'8-12',rest:90,unit:'lbs',pair:'A',muscle:'Biceps'},
     {name:'Incline EZ Bar Curls',type:'hypertrophy',sets:5,reps:'8-12',rest:90,unit:'lbs',pair:'B',muscle:'Biceps (long head)'},
     {name:'DB Hammer Curls',type:'hypertrophy',sets:5,reps:'8-12',rest:90,unit:'lbs',pair:'B',muscle:'Biceps, Brachialis'},
-    {name:'Lat Pulldowns',type:'hypertrophy',sets:5,reps:'8-12',rest:90,unit:'lbs',pair:'C',muscle:'Lats, Biceps'},
-    {name:'Seated Cable Rows',type:'hypertrophy',sets:5,reps:'8-12',rest:90,unit:'lbs',pair:'C',muscle:'Mid Back, Lats'},
+    {name:'Lat Pulldowns',type:'hypertrophy',sets:5,reps:'8-12',rest:90,unit:'lbs',pair:'C',muscle:'Lats, Biceps',target:85,strong:110},
+    {name:'Seated Cable Rows',type:'hypertrophy',sets:5,reps:'8-12',rest:90,unit:'lbs',pair:'C',muscle:'Mid Back, Lats',target:75,strong:100},
     {name:'Cable Rear Delt Flyes',type:'hypertrophy',sets:5,reps:'12-15',rest:90,unit:'lbs',pair:'D',muscle:'Rear Delts'},
     {name:'Cable Face Pulls',type:'hypertrophy',sets:5,reps:'12-15',rest:90,unit:'lbs',pair:'D',muscle:'Rear Delts, Traps'}
   ]},
   {id:'day5',name:'Day 5 · Bonus Mix',exercises:[
     {name:'Front or Landmine Squats',type:'hypertrophy',sets:5,reps:'8-12',rest:90,unit:'lbs',pair:'A',muscle:'Quads, Glutes'},
     {name:'Arnold Press',type:'hypertrophy',sets:5,reps:'8-12',rest:90,unit:'lbs',pair:'A',muscle:'All Delts'},
-    {name:'Leg Curls',type:'hypertrophy',sets:5,reps:'8-12',rest:90,unit:'lbs',pair:'B',muscle:'Hamstrings'},
-    {name:'Lateral Raises',type:'hypertrophy',sets:5,reps:'12-15',rest:90,unit:'lbs',pair:'B',muscle:'Side Delts'},
+    {name:'Leg Curls',type:'hypertrophy',sets:5,reps:'8-12',rest:90,unit:'lbs',pair:'B',muscle:'Hamstrings',target:110,strong:130},
+    {name:'Lateral Raises',type:'hypertrophy',sets:5,reps:'12-15',rest:90,unit:'lbs',pair:'B',muscle:'Side Delts',target:20,strong:30},
     {name:'Tricep Rope Pushdowns',type:'hypertrophy',sets:5,reps:'12-15',rest:90,unit:'lbs',pair:'C',muscle:'Triceps'},
     {name:'Incline EZ Bar Curls',type:'hypertrophy',sets:5,reps:'8-12',rest:90,unit:'lbs',pair:'C',muscle:'Biceps (long head)'},
     {name:'Weighted Plank',type:'hypertrophy',sets:3,reps:'30-60 sec',rest:90,unit:'lbs',pair:'D',muscle:'Core'},
@@ -1536,6 +1536,35 @@ if(!localStorage.getItem('fl_wkt_prune_empty_v1')){
   if(workoutSessions.length!==before)S('fl_wkt_sessions',workoutSessions);
   localStorage.setItem('fl_wkt_prune_empty_v1','1');
 }
+if(!localStorage.getItem('fl_wkt_targets_v1')){
+  // Back-fill target + strong on existing user-customised routines so the
+  // weight colour-coding has something to compare against. Sessions get the
+  // same treatment for historical display. Keyed by exercise name —
+  // anything not in the map is left alone so user-added exercises don't
+  // get bogus targets.
+  const tgtByName={};
+  DEFAULT_WORKOUT_ROUTINES.forEach(r=>r.exercises.forEach(e=>{
+    if(e.target!=null||e.strong!=null){
+      const k=(e.name||'').toLowerCase();
+      if(!tgtByName[k])tgtByName[k]={target:e.target,strong:e.strong};
+    }
+  }));
+  let rChanged=false;
+  workoutRoutines.forEach(r=>r.exercises.forEach(e=>{
+    const seed=tgtByName[(e.name||'').toLowerCase()];if(!seed)return;
+    if(e.target==null&&seed.target!=null){e.target=seed.target;rChanged=true;}
+    if(e.strong==null&&seed.strong!=null){e.strong=seed.strong;rChanged=true;}
+  }));
+  if(rChanged)S('fl_wkt_routines',workoutRoutines);
+  let sChanged=false;
+  workoutSessions.forEach(s=>(s.exercises||[]).forEach(e=>{
+    const seed=tgtByName[(e.name||'').toLowerCase()];if(!seed)return;
+    if(e.target==null&&seed.target!=null){e.target=seed.target;sChanged=true;}
+    if(e.strong==null&&seed.strong!=null){e.strong=seed.strong;sChanged=true;}
+  }));
+  if(sChanged)S('fl_wkt_sessions',workoutSessions);
+  localStorage.setItem('fl_wkt_targets_v1','1');
+}
 let activeWorkoutDayId=null; // which routine the user picked today
 let activeWorkoutSession=null; // { id, date, dayId, dayName, exercises:[{name,type,reps,sets:[{weight,reps,skipped}]}], notes }
 let activeWorkoutDate=new Date().toDateString();
@@ -1550,7 +1579,7 @@ function J(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v!=null?v
 function S(k,v){localStorage.setItem(k,JSON.stringify(v))}
 
 // ══ SERVICE WORKER ══
-const APP_VERSION='v85 · 2026-04-28';
+const APP_VERSION='v86 · 2026-04-28';
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('/Fuelog/sw.js').then(reg=>{
     swReg=reg;
@@ -4487,7 +4516,7 @@ function ensureActiveSession(){
     const n=Math.max(1,+ex.sets||5);
     const sets=[];
     for(let i=0;i<n;i++)sets.push({weight:0,reps:0,skipped:false});
-    return{name:ex.name,type:ex.type,reps:ex.reps,rest:ex.rest,unit:ex.unit||'lbs',pair:ex.pair||'',muscle:ex.muscle||'',sets};
+    return{name:ex.name,type:ex.type,reps:ex.reps,rest:ex.rest,unit:ex.unit||'lbs',pair:ex.pair||'',muscle:ex.muscle||'',target:ex.target!=null?+ex.target:null,strong:ex.strong!=null?+ex.strong:null,sets};
   });
   s={id:Date.now(),date:activeWorkoutDate,dayId:activeWorkoutDayId,dayName:routine.name,exercises,notes:''};
   activeWorkoutSession=s;
@@ -4681,7 +4710,9 @@ function saveAsDayDefault(){
     rest:+ex.rest||90,
     unit:ex.unit||'lbs',
     pair:ex.pair||'',
-    muscle:ex.muscle||''
+    muscle:ex.muscle||'',
+    target:ex.target!=null?+ex.target:null,
+    strong:ex.strong!=null?+ex.strong:null
   }));
   S('fl_wkt_routines',workoutRoutines);
   toast(`Saved as new ${routine.name} defaults ✓`,3000);
@@ -5065,6 +5096,17 @@ function renderExerciseCard(ex,ei,locked){
   const badgeColor=isStr?'var(--coral)':isMob?'var(--plum)':'var(--teal-deep)';
   const badgeLabel=isStr?'Strength':isMob?'Mobility':'Hypertrophy';
   const rest=ex.rest?`${Math.round(ex.rest/60*10)/10} min rest`:'no rest';
+  // Strength target + strong thresholds. Used to colour-code logged weights
+  // (lime when ≥ target, gold when ≥ strong) and to print a small "🎯 105 ·
+  // 🔥 125" line under the exercise header. Mobility exercises ignore these.
+  const tgt=+ex.target||0;
+  const strg=+ex.strong||0;
+  const topWeight=(ex.sets||[]).reduce((m,x)=>Math.max(m,(x.skipped?0:+x.weight||0)),0);
+  const hitStrong=!isMob&&strg&&topWeight>=strg;
+  const hitTarget=!isMob&&tgt&&topWeight>=tgt;
+  const targetLine=!isMob&&(tgt||strg)
+    ?`<div style="font-size:10px;margin-top:3px;color:var(--muted)"><span style="color:${hitTarget?'var(--lime)':'var(--muted)'};font-weight:700">🎯 ${tgt||'—'} lb</span>${strg?` · <span style="color:${hitStrong?'#FFC857':'var(--muted)'};font-weight:700">🔥 ${strg} lb</span>`:''}${topWeight?` · <span style="color:var(--muted2)">top set ${topWeight} lb</span>`:''}</div>`
+    :'';
   const pair=pairInfo(ex,ei);
   const pairTag=pair.key?`<span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;background:${pair.color};color:#fff;font-family:'Fraunces',serif;font-size:11px;font-weight:700;flex-shrink:0">${pair.key}${pair.slot||''}</span>`:'';
   const prevEx=ei>0?activeWorkoutSession.exercises[ei-1]:null;
@@ -5134,8 +5176,16 @@ function renderExerciseCard(ex,ei,locked){
         cellColor='var(--muted2)';
         cellWeight=400;
       }else if(filled){
-        const accent=pair.color||badgeColor;
-        cellStyle=`background:rgba(31,194,192,.18);box-shadow:inset 0 0 0 1px ${accent}`;
+        // Colour by performance vs target / strong:
+        //   ≥ strong → gold (you crushed it)
+        //   ≥ target → lime (on track)
+        //   otherwise → teal (logged, below target)
+        const cw=+set.weight||0;
+        let bg,accent;
+        if(!isMob&&strg&&cw>=strg){bg='rgba(255,200,87,.22)';accent='#FFC857';}
+        else if(!isMob&&tgt&&cw>=tgt){bg='rgba(163,230,53,.18)';accent='var(--lime)';}
+        else{accent=pair.color||badgeColor;bg='rgba(31,194,192,.18);';}
+        cellStyle=`background:${bg};box-shadow:inset 0 0 0 1px ${accent}`;
         cellBorder=`1px solid ${accent}`;
         cellColor='var(--text)';
         cellWeight=800;
@@ -5159,11 +5209,12 @@ function renderExerciseCard(ex,ei,locked){
       <div style="display:flex;gap:8px;align-items:center">
         ${pairTag}
         <div style="flex:1;min-width:0">
-          <div style="font-family:'Fraunces',serif;font-size:14px;font-weight:600;color:var(--text);line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${ex.name}${recentBadge}</div>
+          <div style="font-family:'Fraunces',serif;font-size:14px;font-weight:600;color:var(--text);line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${ex.name}${recentBadge}${hitStrong?' <span style="color:#FFC857;font-size:10px">🔥</span>':hitTarget?' <span style="color:var(--lime);font-size:10px">✓</span>':''}</div>
           <div style="font-size:9px;margin-top:1px;color:var(--muted);letter-spacing:.02em">
             <span style="color:${badgeColor};font-weight:700;text-transform:uppercase;letter-spacing:.08em">${badgeLabel}</span>
             · ${ex.reps} · ${rest}
           </div>
+          ${targetLine}
         </div>
         ${chevron}
       </div>
@@ -5261,11 +5312,12 @@ function renderExerciseCard(ex,ei,locked){
       <div style="display:flex;gap:10px;flex:1;min-width:0">
         ${pairTag}
         <div style="flex:1;min-width:0">
-          <div style="font-family:'Fraunces',serif;font-size:16px;font-weight:600;color:var(--text);letter-spacing:-.005em;line-height:1.2">${ex.name}${recentBadge}</div>
+          <div style="font-family:'Fraunces',serif;font-size:16px;font-weight:600;color:var(--text);letter-spacing:-.005em;line-height:1.2">${ex.name}${recentBadge}${hitStrong?' <span style="color:#FFC857;font-size:13px">🔥</span>':hitTarget?' <span style="color:var(--lime);font-size:12px">✓</span>':''}</div>
           <div style="font-size:10px;margin-top:3px;display:flex;gap:8px;flex-wrap:wrap">
             <span style="color:${badgeColor};font-weight:700;text-transform:uppercase;letter-spacing:.08em">${badgeLabel}</span>
             <span style="color:var(--muted)">${ex.reps} · ${rest}</span>
           </div>
+          ${targetLine}
           ${muscleLine}
           ${lastSummary?`<div style="font-size:10px;color:var(--plum);margin-top:3px;font-weight:600">${lastSummary}</div>`:''}
         </div>
@@ -5282,6 +5334,13 @@ function renderExerciseCard(ex,ei,locked){
       ${pairPicker}
       ${clearPairBtn}
     </div>
+    ${!isMob?`
+    <div style="display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap">
+      <span style="font-size:10px;color:var(--muted);margin-right:2px">Targets (lb):</span>
+      <label style="display:flex;align-items:center;gap:4px;font-size:10px;color:var(--lime);font-weight:700">🎯 <input type="number" class="w-ex-target" data-ei="${ei}" value="${tgt||''}" placeholder="target" step="0.5" style="width:60px;background:var(--s1);border:1px solid var(--border);border-radius:6px;padding:4px 6px;font-family:inherit;font-size:11px;color:var(--text);outline:none;text-align:center"></label>
+      <label style="display:flex;align-items:center;gap:4px;font-size:10px;color:#FFC857;font-weight:700">🔥 <input type="number" class="w-ex-strong" data-ei="${ei}" value="${strg||''}" placeholder="strong" step="0.5" style="width:60px;background:var(--s1);border:1px solid var(--border);border-radius:6px;padding:4px 6px;font-family:inherit;font-size:11px;color:var(--text);outline:none;text-align:center"></label>
+      <span style="font-size:9px;color:var(--muted2)">Stays on this Day's defaults</span>
+    </div>`:''}
     ${repeatBtn?`<div style="display:flex;margin-top:10px">${repeatBtn}</div>`:''}
     <div style="margin-top:10px">${setRows}</div>
     <button class="w-ex-addset" data-ei="${ei}" style="width:100%;margin-top:4px;background:none;border:1px dashed var(--border);color:var(--muted);cursor:pointer;font-size:11px;padding:6px;border-radius:8px;font-family:inherit">+ another set</button>
@@ -5322,6 +5381,24 @@ function bindWorkoutInlineInputs(){
   el.querySelectorAll('.w-ex-down').forEach(b=>b.addEventListener('click',ev=>{ev.stopPropagation();moveExercise(+ev.currentTarget.dataset.ei,1)}));
   el.querySelectorAll('.w-ex-pair').forEach(b=>b.addEventListener('click',ev=>{ev.stopPropagation();setExercisePair(+ev.currentTarget.dataset.ei,ev.currentTarget.dataset.pair)}));
   el.querySelectorAll('.w-ex-info').forEach(b=>b.addEventListener('click',ev=>{ev.stopPropagation();openExerciseInfo(+ev.currentTarget.dataset.ei)}));
+  el.querySelectorAll('.w-ex-target').forEach(i=>i.addEventListener('change',ev=>setExerciseTarget(+ev.target.dataset.ei,'target',+ev.target.value||0)));
+  el.querySelectorAll('.w-ex-strong').forEach(i=>i.addEventListener('change',ev=>setExerciseTarget(+ev.target.dataset.ei,'strong',+ev.target.value||0)));
+}
+
+// Persist a target / strong value to the session AND to the matching routine
+// template so it follows the user to future sessions of the same Day.
+function setExerciseTarget(ei,field,val){
+  if(!activeWorkoutSession)return;
+  const ex=activeWorkoutSession.exercises[ei];if(!ex)return;
+  ex[field]=val||null;
+  commitActiveSession();
+  // Mirror onto the routine template so it persists on future sessions.
+  const routine=workoutRoutines.find(r=>r.id===activeWorkoutSession.dayId);
+  if(routine){
+    const rEx=routine.exercises.find(e=>e.name===ex.name);
+    if(rEx){rEx[field]=val||null;S('fl_wkt_routines',workoutRoutines);}
+  }
+  renderWorkoutBody();
 }
 
 function moveExercise(ei,dir){
@@ -5499,7 +5576,7 @@ function insertExerciseIntoSession(ex){
   if(!activeWorkoutSession)return;
   const n=Math.max(1,+ex.sets||5);
   const sets=[];for(let i=0;i<n;i++)sets.push({weight:0,reps:0,skipped:false});
-  const newEx={name:ex.name,type:ex.type||'hypertrophy',reps:ex.reps||'8-12',rest:+ex.rest||90,unit:ex.unit||'lbs',pair:ex.pair||'',muscle:ex.muscle||'',sets};
+  const newEx={name:ex.name,type:ex.type||'hypertrophy',reps:ex.reps||'8-12',rest:+ex.rest||90,unit:ex.unit||'lbs',pair:ex.pair||'',muscle:ex.muscle||'',target:ex.target!=null?+ex.target:null,strong:ex.strong!=null?+ex.strong:null,sets};
   if(wkoutEditExerciseIdx>=0&&activeWorkoutSession.exercises[wkoutEditExerciseIdx]){
     activeWorkoutSession.exercises[wkoutEditExerciseIdx]=newEx;
   }else{
