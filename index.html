@@ -453,9 +453,10 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);fon
   <div class="coach-card">
     <div class="coach-lbl">
       🥑 Coach
-      <span style="display:flex;gap:6px;align-items:center">
-        <button class="coach-open-btn" id="coach-export-btn" onclick="exportTodayToCoach()" style="background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3)">📋 Send Day →</button>
-        <a class="coach-open-btn" id="coach-link" href="#" target="_blank">Open Coach →</a>
+      <span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
+        <button class="coach-open-btn" onclick="exportTodayCopyOnly()" style="background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3)" title="Copy day summary to clipboard">📋 Copy</button>
+        <button class="coach-open-btn" id="coach-export-btn" onclick="exportTodayToCoach()" style="background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3)" title="Copy + open Coach in a new tab">📋 Send →</button>
+        <a class="coach-open-btn" id="coach-link" href="#" target="_blank">Open →</a>
       </span>
     </div>
     <div class="coach-txt" id="coach-txt">Log your first meal and I'll guide you through the day.</div>
@@ -590,8 +591,10 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);fon
     </div>
     <div id="recipe-select-bar" style="display:none;padding:8px 0 4px;gap:8px;align-items:center;justify-content:space-between">
       <span id="recipe-select-count" style="font-size:12px;color:var(--muted)">0 selected</span>
-      <div style="display:flex;gap:8px">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
         <button class="btn-sm" onclick="selectAllRecipesForDelete()">All</button>
+        <button class="btn-sm" onclick="exportSelectedRecipes('copy')">📋 Copy</button>
+        <button class="btn-sm" onclick="exportSelectedRecipes('download')">⬇️ Download</button>
         <button class="btn-sm" style="color:var(--red);border-color:var(--red)" onclick="deleteSelectedRecipes()">🗑 Delete</button>
         <button class="btn-sm" onclick="toggleRecipeSelectMode()">Cancel</button>
       </div>
@@ -684,8 +687,11 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);fon
     <div class="modal-handle"></div>
     <div class="modal-title">📜 Workout History</div>
     <div style="font-size:12px;color:var(--muted);margin-bottom:10px;line-height:1.4">Tap <b>✎</b> to jump to that session for editing. Tap <b>✕</b> to delete it permanently.</div>
-    <div id="history-list" style="max-height:55vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px"></div>
-    <button class="btn-full secondary" onclick="exportWorkoutJournal()" style="margin-top:10px">📋 Export full journal to Coach</button>
+    <div id="history-list" style="max-height:52vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px"></div>
+    <div style="display:flex;gap:6px;margin-top:10px">
+      <button class="btn-full secondary" onclick="exportWorkoutJournalCopyOnly()" style="flex:1">📋 Copy journal</button>
+      <button class="btn-full secondary" onclick="exportWorkoutJournal()" style="flex:1">📋 Send to Coach →</button>
+    </div>
     <button class="btn-full secondary" onclick="closeOverlay('overlay-history')" style="margin-top:6px">Done</button>
   </div>
 </div>
@@ -1579,7 +1585,7 @@ function J(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v!=null?v
 function S(k,v){localStorage.setItem(k,JSON.stringify(v))}
 
 // ══ SERVICE WORKER ══
-const APP_VERSION='v86 · 2026-04-28';
+const APP_VERSION='v87 · 2026-04-28';
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('/Fuelog/sw.js').then(reg=>{
     swReg=reg;
@@ -1779,6 +1785,15 @@ async function exportTodayToCoach(){
     // Fallback: stash in a hidden textarea, let the user copy manually.
     prompt('Copy this and paste into the Coach:',text);
   }
+}
+
+// Copy-only variant: same summary, no auto-open. For when the user wants
+// the text on their clipboard to paste into a different chat / note app.
+async function exportTodayCopyOnly(){
+  const text=buildTodaySummary();
+  const ok=await copyToClipboard(text);
+  if(ok)toast('Day copied to clipboard ✓',2500);
+  else prompt('Copy this manually:',text);
 }
 
 function totals(arr){
@@ -4389,6 +4404,53 @@ function deleteSelectedRecipes(){
   toast('Deleted');
 }
 
+// Export selected recipes as a JSON array matching the bulk-import schema.
+// mode = 'copy' (clipboard) or 'download' (file). The output round-trips
+// cleanly: importing the file back via Bulk Import in "Update" mode will
+// restore the recipes exactly.
+async function exportSelectedRecipes(mode){
+  if(!selectedRecipeIds.size){toast('Nothing selected');return;}
+  const chosen=recipes.filter(r=>selectedRecipeIds.has(r.id));
+  const payload=chosen.map(r=>({
+    name:r.name,
+    servings:r.servings,
+    course:r.course,
+    cats:r.cats||[],
+    cal:r.cal,prot:r.prot,carbs:r.carbs,fat:r.fat,fiber:r.fiber,
+    sugar:r.sugar||0,sodium:r.sodium||0,iron:r.iron||0,vita:r.vita||0,
+    ingredients:(r.ingredients||[]).map(ing=>({
+      name:ing.name,qty:ing.qty,unit:ing.unit,
+      cal:Math.round((ing.cal||0)*(ing.qty||1)*10)/10,
+      prot:Math.round((ing.prot||0)*(ing.qty||1)*10)/10,
+      carbs:Math.round((ing.carbs||0)*(ing.qty||1)*10)/10,
+      fat:Math.round((ing.fat||0)*(ing.qty||1)*10)/10,
+      fiber:Math.round((ing.fiber||0)*(ing.qty||1)*10)/10,
+      sugar:Math.round((ing.sugar||0)*(ing.qty||1)*10)/10,
+      sodium:Math.round((ing.sodium||0)*(ing.qty||1)*10)/10,
+      iron:Math.round((ing.iron||0)*(ing.qty||1)*10)/10,
+      vita:Math.round((ing.vita||0)*(ing.qty||1)*10)/10
+    })),
+    notes:r.notes||'',
+    directions:r.directions||'',
+    url:r.url||''
+  }));
+  const json=JSON.stringify(payload,null,2);
+  if(mode==='download'){
+    const blob=new Blob([json],{type:'application/json'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    const stamp=new Date().toISOString().slice(0,10);
+    a.href=url;a.download=`fuelog-recipes-${stamp}.json`;
+    document.body.appendChild(a);a.click();
+    setTimeout(()=>{URL.revokeObjectURL(url);a.remove();},200);
+    toast(`Downloaded ${chosen.length} recipe${chosen.length===1?'':'s'} ✓`);
+  }else{
+    const ok=await copyToClipboard(json);
+    if(ok)toast(`Copied ${chosen.length} recipe${chosen.length===1?'':'s'} ✓`);
+    else prompt('Copy this manually:',json);
+  }
+}
+
 
 // ══ RECIPE TILE DISPLAY ══
 function getRecipeTileImg(recipe){
@@ -4668,22 +4730,44 @@ function formatWorkoutSession(s,verbose){
   return lines.join('\n');
 }
 
+function buildSessionExportText(s){
+  return `# Workout session\n\n${formatWorkoutSession(s,true)}`;
+}
+function buildJournalExportText(){
+  const sorted=[...workoutSessions].sort((a,b)=>new Date(b.date)-new Date(a.date));
+  return `# Workout journal (${sorted.length} session${sorted.length===1?'':'s'})\n\n`+sorted.map(s=>formatWorkoutSession(s,false)).join('\n\n');
+}
+
 async function exportWorkoutSessionToCoach(){
   const s=activeWorkoutSession;
   if(!s){toast('No session to export');return;}
-  const text=`# Workout session\n\n${formatWorkoutSession(s,true)}`;
+  const text=buildSessionExportText(s);
   const ok=await copyToClipboard(text);
   if(ok){toast('Session copied → opening Coach',2500);setTimeout(()=>{window.open(COACH_URL,'_blank');},600);}
   else prompt('Copy this and paste into the Coach:',text);
 }
+async function exportWorkoutSessionCopyOnly(){
+  const s=activeWorkoutSession;
+  if(!s){toast('No session to export');return;}
+  const text=buildSessionExportText(s);
+  const ok=await copyToClipboard(text);
+  if(ok)toast('Session copied to clipboard ✓',2500);
+  else prompt('Copy this manually:',text);
+}
 
 async function exportWorkoutJournal(){
   if(!workoutSessions.length){toast('No sessions logged yet');return;}
-  const sorted=[...workoutSessions].sort((a,b)=>new Date(b.date)-new Date(a.date));
-  const text=`# Workout journal (${sorted.length} session${sorted.length===1?'':'s'})\n\n`+sorted.map(s=>formatWorkoutSession(s,false)).join('\n\n');
+  const text=buildJournalExportText();
   const ok=await copyToClipboard(text);
   if(ok){toast('Journal copied → opening Coach',2500);setTimeout(()=>{window.open(COACH_URL,'_blank');},600);}
   else prompt('Copy this and paste into the Coach:',text);
+}
+async function exportWorkoutJournalCopyOnly(){
+  if(!workoutSessions.length){toast('No sessions logged yet');return;}
+  const text=buildJournalExportText();
+  const ok=await copyToClipboard(text);
+  if(ok)toast('Journal copied to clipboard ✓',2500);
+  else prompt('Copy this manually:',text);
 }
 
 // Save the current session's exercise list back to the underlying routine
@@ -4982,8 +5066,12 @@ function renderWorkoutBody(){
   const saveDefaultBtn=(isDefaultDay&&!locked&&s.exercises.length)
     ?`<button class="btn-full secondary" data-wbtn="save-day-default" style="flex:1 1 100%;background:linear-gradient(135deg,var(--teal-bright),var(--lime));color:#fff;border:none">💾 Save as new ${s.dayName||'Day'} defaults</button>`
     :'';
-  const exportBtn=!isDraft||s.exercises.some(e=>(e.sets||[]).some(x=>x.completed||+x.weight||+x.reps))
-    ?`<button class="btn-full secondary" data-wbtn="export-session" style="flex:1 1 100%">📋 Share session with Coach</button>`
+  const hasExportable=!isDraft||s.exercises.some(e=>(e.sets||[]).some(x=>x.completed||+x.weight||+x.reps));
+  const exportBtn=hasExportable
+    ?`<div style="display:flex;gap:6px;flex:1 1 100%">
+        <button class="btn-full secondary" data-wbtn="export-session-copy" style="flex:1" title="Copy session to clipboard">📋 Copy</button>
+        <button class="btn-full secondary" data-wbtn="export-session" style="flex:1" title="Copy + open Coach">📋 Send to Coach →</button>
+      </div>`
     :'';
   let buttons='';
   if(locked){
@@ -5038,6 +5126,7 @@ function renderWorkoutBody(){
       else if(kind==='toggle-edit')toggleEditSavedSession();
       else if(kind==='save-day-default')saveAsDayDefault();
       else if(kind==='export-session')exportWorkoutSessionToCoach();
+      else if(kind==='export-session-copy')exportWorkoutSessionCopyOnly();
     });
   });
   // Only bind inline input handlers when NOT locked — locked cards are read-
