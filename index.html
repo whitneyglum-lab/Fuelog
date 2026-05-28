@@ -656,6 +656,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);fon
             <option value="hypertrophy">Hypertrophy</option>
             <option value="strength">Strength</option>
             <option value="mobility">Mobility</option>
+            <option value="cardio">Cardio</option>
           </select>
         </div>
         <div class="macro-field"><label>Target reps</label><input type="text" id="ex-pick-new-reps" placeholder="8-12"></div>
@@ -1495,6 +1496,17 @@ const DEFAULT_WORKOUT_ROUTINES=[
     {name:'Weighted Plank',type:'hypertrophy',sets:3,reps:'30-60 sec',rest:90,unit:'lbs',pair:'D',muscle:'Core'},
     {name:'Dead Bug (or Bird Dog)',type:'mobility',sets:3,reps:'10',rest:0,unit:'none',pair:'D',muscle:'Core'}
   ]},
+  {id:'cardio',name:'🏃 Cardio Day',exercises:[
+    {name:'Stair Climber',type:'cardio',sets:1,reps:'20-30 min',rest:0,unit:'min',pair:'',muscle:'Cardio'},
+    {name:'Treadmill / Incline Walk',type:'cardio',sets:1,reps:'20-30 min',rest:0,unit:'min',pair:'',muscle:'Cardio'},
+    {name:'Stationary Bike',type:'cardio',sets:1,reps:'20-30 min',rest:0,unit:'min',pair:'',muscle:'Cardio'}
+  ]},
+  {id:'recovery',name:'🧘 Mobility / Recovery',exercises:[
+    {name:'Full Body Stretch',type:'mobility',sets:1,reps:'10-15 min',rest:0,unit:'none',pair:'',muscle:'All'},
+    {name:'Foam Rolling',type:'mobility',sets:1,reps:'10 min',rest:0,unit:'none',pair:'',muscle:'All'},
+    {name:'Hip Mobility Flow',type:'mobility',sets:1,reps:'5-10 min',rest:0,unit:'none',pair:'',muscle:'Hips, Lower Back'},
+    {name:'Yoga Flow',type:'mobility',sets:1,reps:'20-30 min',rest:0,unit:'none',pair:'',muscle:'All'}
+  ]},
   {id:'blank',name:'✚ Blank / Custom',exercises:[]}
 ];
 let workoutRoutines=J('fl_wkt_routines',null);
@@ -1571,6 +1583,23 @@ if(!localStorage.getItem('fl_wkt_targets_v1')){
   if(sChanged)S('fl_wkt_sessions',workoutSessions);
   localStorage.setItem('fl_wkt_targets_v1','1');
 }
+if(!localStorage.getItem('fl_wkt_cardio_v1')){
+  // Add the Cardio + Recovery default routines to existing users. Only
+  // inserts if a routine with the same id isn't already there, and slots
+  // them in just before the "blank" template so they appear at the bottom
+  // of the dropdown alongside Day 1-5.
+  ['cardio','recovery'].forEach(id=>{
+    if(workoutRoutines.some(r=>r.id===id))return;
+    const def=DEFAULT_WORKOUT_ROUTINES.find(r=>r.id===id);
+    if(!def)return;
+    const idx=workoutRoutines.findIndex(r=>r.id==='blank');
+    const clone=JSON.parse(JSON.stringify(def));
+    if(idx>=0)workoutRoutines.splice(idx,0,clone);
+    else workoutRoutines.push(clone);
+  });
+  S('fl_wkt_routines',workoutRoutines);
+  localStorage.setItem('fl_wkt_cardio_v1','1');
+}
 let activeWorkoutDayId=null; // which routine the user picked today
 let activeWorkoutSession=null; // { id, date, dayId, dayName, exercises:[{name,type,reps,sets:[{weight,reps,skipped}]}], notes }
 let activeWorkoutDate=new Date().toDateString();
@@ -1585,7 +1614,7 @@ function J(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v!=null?v
 function S(k,v){localStorage.setItem(k,JSON.stringify(v))}
 
 // ══ SERVICE WORKER ══
-const APP_VERSION='v87 · 2026-04-28';
+const APP_VERSION='v88 · 2026-04-28';
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('/Fuelog/sw.js').then(reg=>{
     swReg=reg;
@@ -4713,7 +4742,13 @@ function formatWorkoutSession(s,verbose){
     const skipped=sets.filter(x=>x.skipped).length;
     if(!logged.length){lines.push(`- ${ex.name}: not logged${skipped?` (${skipped} skipped)`:''}`);return;}
     const isMob=ex.type==='mobility';
-    const isTimed=!isMob&&/sec/i.test(String(ex.reps||''));
+    const isCardio=ex.type==='cardio';
+    const isTimed=!isMob&&!isCardio&&/sec/i.test(String(ex.reps||''));
+    if(isCardio){
+      const totalMin=logged.reduce((a,x)=>a+(+x.weight||0),0);
+      lines.push(`- ${ex.name}: ${totalMin} min${skipped?` (${skipped} skipped)`:''}`);
+      return;
+    }
     if(isMob){
       const done=logged.filter(x=>x.completed).length;
       lines.push(`- ${ex.name}: ${done} set${done===1?'':'s'} done${skipped?` (${skipped} skipped)`:''}`);
@@ -4881,8 +4916,8 @@ function buildProgressSeries(){
     const ts=new Date(s.date).getTime();
     if(isNaN(ts)||ts<cutoff)return;
     s.exercises.forEach(e=>{
-      // Mobility is flexibility, not a progression metric — skip it entirely.
-      if(e.type==='mobility')return;
+      // Mobility + cardio aren't progressive-overload metrics — skip them.
+      if(e.type==='mobility'||e.type==='cardio')return;
       const done=(e.sets||[]).filter(x=>!x.skipped&&(x.weight||x.reps));
       if(!done.length)return;
       const topWeight=Math.max(0,...done.map(x=>+x.weight||0));
@@ -5178,22 +5213,24 @@ function pairInfo(ex,ei){
 function renderExerciseCard(ex,ei,locked){
   const isMob=ex.type==='mobility';
   const isStr=ex.type==='strength';
+  const isCardio=ex.type==='cardio';
   // "Timed" exercises — weighted holds like Weighted Plank (type=hypertrophy
   // but reps target is in seconds). Detect by 'sec' in reps string. These
-  // get weight+seconds inputs instead of weight+reps.
-  const isTimed=!isMob&&/sec/i.test(String(ex.reps||''));
-  const badgeColor=isStr?'var(--coral)':isMob?'var(--plum)':'var(--teal-deep)';
-  const badgeLabel=isStr?'Strength':isMob?'Mobility':'Hypertrophy';
-  const rest=ex.rest?`${Math.round(ex.rest/60*10)/10} min rest`:'no rest';
+  // get weight+seconds inputs instead of weight+reps. Cardio is treated as
+  // its own thing: a single minutes input + quick-add buttons.
+  const isTimed=!isMob&&!isCardio&&/sec/i.test(String(ex.reps||''));
+  const badgeColor=isStr?'var(--coral)':isMob?'var(--plum)':isCardio?'var(--orange)':'var(--teal-deep)';
+  const badgeLabel=isStr?'Strength':isMob?'Mobility':isCardio?'Cardio':'Hypertrophy';
+  const rest=ex.rest?`${Math.round(ex.rest/60*10)/10} min rest`:isCardio?'':'no rest';
   // Strength target + strong thresholds. Used to colour-code logged weights
   // (lime when ≥ target, gold when ≥ strong) and to print a small "🎯 105 ·
   // 🔥 125" line under the exercise header. Mobility exercises ignore these.
   const tgt=+ex.target||0;
   const strg=+ex.strong||0;
   const topWeight=(ex.sets||[]).reduce((m,x)=>Math.max(m,(x.skipped?0:+x.weight||0)),0);
-  const hitStrong=!isMob&&strg&&topWeight>=strg;
-  const hitTarget=!isMob&&tgt&&topWeight>=tgt;
-  const targetLine=!isMob&&(tgt||strg)
+  const hitStrong=!isMob&&!isCardio&&strg&&topWeight>=strg;
+  const hitTarget=!isMob&&!isCardio&&tgt&&topWeight>=tgt;
+  const targetLine=!isMob&&!isCardio&&(tgt||strg)
     ?`<div style="font-size:10px;margin-top:3px;color:var(--muted)"><span style="color:${hitTarget?'var(--lime)':'var(--muted)'};font-weight:700">🎯 ${tgt||'—'} lb</span>${strg?` · <span style="color:${hitStrong?'#FFC857':'var(--muted)'};font-weight:700">🔥 ${strg} lb</span>`:''}${topWeight?` · <span style="color:var(--muted2)">top set ${topWeight} lb</span>`:''}</div>`
     :'';
   const pair=pairInfo(ex,ei);
@@ -5224,7 +5261,10 @@ function renderExerciseCard(ex,ei,locked){
       let isHint=false;
       if(skip)text='—';
       else if(filled){
-        if(isMob){
+        if(isCardio){
+          // Cardio = duration logged in the weight field (minutes).
+          text=`${w||0} min`;
+        }else if(isMob){
           // Mobility = flexibility check-in; just a ✓ once per set.
           text='✓';
         }else if(isTimed){
@@ -5312,9 +5352,22 @@ function renderExerciseCard(ex,ei,locked){
   }
 
   // EXPANDED editor. Mobility = flexibility: just a "did it" toggle per set.
+  // Cardio = a single minutes input with +5/+10 quick buttons (no weight).
   // Timed holds (Weighted Plank): weight + seconds. Others: weight + reps.
   const setRows=ex.sets.map((set,si)=>{
     const skip=!!set.skipped;
+    if(isCardio){
+      const mins=set.weight||'';
+      return `
+      <div style="display:flex;gap:6px;align-items:center;margin-bottom:5px${skip?';opacity:.55':''}">
+        <span style="flex:0 0 22px;font-size:11px;color:var(--muted);font-weight:700;text-align:right">${si+1}</span>
+        <input type="number" class="w-cardio-min" data-ei="${ei}" data-si="${si}" value="${mins}" placeholder="min" inputmode="numeric" step="1" style="flex:1;min-width:0;background:var(--s1);border:1px solid var(--border);border-radius:8px;padding:9px 12px;font-family:inherit;font-size:14px;color:var(--text);text-align:right;outline:none">
+        <span style="font-size:11px;color:var(--muted);flex-shrink:0;margin-right:2px">min</span>
+        <button class="w-cardio-adj" data-ei="${ei}" data-si="${si}" data-delta="5" title="Add 5 min" style="flex:0 0 38px;background:var(--s1);border:1px solid var(--orange);border-radius:7px;padding:6px 0;font-size:11px;color:var(--orange);cursor:pointer;font-weight:700">+5</button>
+        <button class="w-cardio-adj" data-ei="${ei}" data-si="${si}" data-delta="10" title="Add 10 min" style="flex:0 0 38px;background:var(--s1);border:1px solid var(--orange);border-radius:7px;padding:6px 0;font-size:11px;color:var(--orange);cursor:pointer;font-weight:700">+10</button>
+        <button class="w-set-skip" data-ei="${ei}" data-si="${si}" title="${skip?'Un-skip':'Skip this set'}" style="flex:0 0 30px;background:none;border:1px solid var(--border);border-radius:7px;padding:5px 0;font-size:12px;color:${skip?'var(--red)':'var(--muted)'};cursor:pointer">${skip?'↺':'✕'}</button>
+      </div>`;
+    }
     if(isMob){
       const done=!!set.completed;
       return `
@@ -5356,7 +5409,10 @@ function renderExerciseCard(ex,ei,locked){
   let lastSummary='';
   if(lastEx){
     const dateStr=new Date(lastS.date).toLocaleDateString('en-US',{month:'short',day:'numeric'});
-    if(isMob){
+    if(isCardio){
+      const totalMin=lastEx.sets.filter(s=>!s.skipped).reduce((a,s)=>a+(+s.weight||0),0);
+      if(totalMin)lastSummary=`Last ${dateStr}: ${totalMin} min`;
+    }else if(isMob){
       const doneCount=lastEx.sets.filter(s=>!s.skipped&&(s.completed||s.weight||s.reps)).length;
       if(doneCount)lastSummary=`Last ${dateStr}: ${doneCount} set${doneCount===1?'':'s'} done ✓`;
     }else{
@@ -5423,7 +5479,7 @@ function renderExerciseCard(ex,ei,locked){
       ${pairPicker}
       ${clearPairBtn}
     </div>
-    ${!isMob?`
+    ${!isMob&&!isCardio?`
     <div style="display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap">
       <span style="font-size:10px;color:var(--muted);margin-right:2px">Targets (lb):</span>
       <label style="display:flex;align-items:center;gap:4px;font-size:10px;color:var(--lime);font-weight:700">🎯 <input type="number" class="w-ex-target" data-ei="${ei}" value="${tgt||''}" placeholder="target" step="0.5" style="width:60px;background:var(--s1);border:1px solid var(--border);border-radius:6px;padding:4px 6px;font-family:inherit;font-size:11px;color:var(--text);outline:none;text-align:center"></label>
@@ -5457,6 +5513,10 @@ function bindWorkoutInlineInputs(){
     renderWorkoutBody();
   }));
   el.querySelectorAll('.w-set-w').forEach(i=>i.addEventListener('change',ev=>updateSet(+ev.target.dataset.ei,+ev.target.dataset.si,'weight',+ev.target.value||0)));
+  // Cardio re-uses set.weight to store minutes — keeps the schema simple
+  // and means sessionHasData picks it up for free.
+  el.querySelectorAll('.w-cardio-min').forEach(i=>i.addEventListener('change',ev=>updateSet(+ev.target.dataset.ei,+ev.target.dataset.si,'weight',+ev.target.value||0)));
+  el.querySelectorAll('.w-cardio-adj').forEach(b=>b.addEventListener('click',ev=>{ev.stopPropagation();adjustWeight(+ev.currentTarget.dataset.ei,+ev.currentTarget.dataset.si,+ev.currentTarget.dataset.delta)}));
   el.querySelectorAll('.w-set-r').forEach(i=>i.addEventListener('change',ev=>updateSet(+ev.target.dataset.ei,+ev.target.dataset.si,'reps',+ev.target.value||0)));
   el.querySelectorAll('.w-set-skip').forEach(b=>b.addEventListener('click',ev=>{ev.stopPropagation();toggleSetSkipped(+ev.currentTarget.dataset.ei,+ev.currentTarget.dataset.si)}));
   el.querySelectorAll('.w-set-copy').forEach(b=>b.addEventListener('click',ev=>{ev.stopPropagation();copySetFromAbove(+ev.currentTarget.dataset.ei,+ev.currentTarget.dataset.si)}));
@@ -5712,7 +5772,7 @@ function openSaveTemplate(){
     const reps=document.getElementById('ex-pick-new-reps').value.trim()||'8-12';
     const sets=+document.getElementById('ex-pick-new-sets').value||5;
     const rest=+document.getElementById('ex-pick-new-rest').value||90;
-    insertExerciseIntoSession({name,type,reps,sets,rest,unit:type==='mobility'?'none':'lbs'});
+    insertExerciseIntoSession({name,type,reps,sets,rest,unit:type==='mobility'?'none':type==='cardio'?'min':'lbs'});
   });
   const saveTpl=document.getElementById('btn-save-template');
   if(saveTpl)saveTpl.addEventListener('click',()=>{
