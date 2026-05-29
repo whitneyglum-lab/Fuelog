@@ -1614,7 +1614,7 @@ function J(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v!=null?v
 function S(k,v){localStorage.setItem(k,JSON.stringify(v))}
 
 // ══ SERVICE WORKER ══
-const APP_VERSION='v88 · 2026-04-28';
+const APP_VERSION='v89 · 2026-04-28';
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('/Fuelog/sw.js').then(reg=>{
     swReg=reg;
@@ -5394,6 +5394,16 @@ function renderExerciseCard(ex,ei,locked){
       ? `<button class="w-rep-adj" data-ei="${ei}" data-si="${si}" data-delta="15" title="Add 15 sec" style="flex:0 0 38px;background:var(--s1);border:1px solid var(--teal-bright);border-radius:7px;padding:6px 0;font-size:11px;color:var(--teal-deep);cursor:pointer;font-weight:700">+15s</button>`
       : `<button class="w-rep-adj" data-ei="${ei}" data-si="${si}" data-delta="1" title="Add 1 rep" style="flex:0 0 30px;background:var(--s1);border:1px solid var(--teal-bright);border-radius:7px;padding:6px 0;font-size:11px;color:var(--teal-deep);cursor:pointer;font-weight:700">+1</button>`;
     const canCopy=si>0;
+    // For set 1 specifically: offer a "↺" that copies last week's set 1 if
+    // we have it. Lets the user start from last week's opener without
+    // typing it out, then chain ↑ down for sets 2-N.
+    const lastFirst=lastEx&&lastEx.sets&&lastEx.sets[0];
+    const canCopyLast=si===0&&lastFirst&&!lastFirst.skipped&&(+lastFirst.weight||+lastFirst.reps);
+    const copyCell=canCopy
+      ? `<button class="w-set-copy" data-ei="${ei}" data-si="${si}" title="Copy from set ${si}" style="flex:0 0 28px;background:none;border:1px solid var(--border);border-radius:7px;padding:5px 0;font-size:12px;color:var(--plum);cursor:pointer">↑</button>`
+      : canCopyLast
+        ? `<button class="w-set-copylast" data-ei="${ei}" title="Use last week's set 1 (${+lastFirst.weight||0}×${+lastFirst.reps||0})" style="flex:0 0 28px;background:rgba(31,194,192,.12);border:1px solid var(--teal-bright);border-radius:7px;padding:5px 0;font-size:12px;color:var(--teal-deep);cursor:pointer;font-weight:700">↺</button>`
+        : '<span style="flex:0 0 28px"></span>';
     return `
     <div style="display:flex;gap:5px;align-items:center;margin-bottom:5px${skip?';opacity:.55':''}">
       <span style="flex:0 0 20px;font-size:11px;color:var(--muted);font-weight:700;text-align:right">${si+1}</span>
@@ -5402,7 +5412,7 @@ function renderExerciseCard(ex,ei,locked){
       <span style="color:var(--muted);font-size:13px;flex:0 0 8px">×</span>
       <input type="number" class="w-set-r" data-ei="${ei}" data-si="${si}" value="${reps}" placeholder="${repsPlaceholder}" inputmode="numeric" style="flex:1;min-width:0;background:var(--s1);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-family:inherit;font-size:13px;color:var(--text);text-align:right;outline:none${skip?';opacity:.4':''}">
       ${rPlusBtn}
-      ${canCopy?`<button class="w-set-copy" data-ei="${ei}" data-si="${si}" title="Copy from set ${si}" style="flex:0 0 28px;background:none;border:1px solid var(--border);border-radius:7px;padding:5px 0;font-size:12px;color:var(--plum);cursor:pointer">↑</button>`:'<span style="flex:0 0 28px"></span>'}
+      ${copyCell}
       <button class="w-set-skip" data-ei="${ei}" data-si="${si}" title="${skip?'Un-skip':'Skip this set'}" style="flex:0 0 28px;background:none;border:1px solid var(--border);border-radius:7px;padding:5px 0;font-size:12px;color:${skip?'var(--red)':'var(--muted)'};cursor:pointer">${skip?'↺':'✕'}</button>
     </div>`;
   }).join('');
@@ -5520,6 +5530,7 @@ function bindWorkoutInlineInputs(){
   el.querySelectorAll('.w-set-r').forEach(i=>i.addEventListener('change',ev=>updateSet(+ev.target.dataset.ei,+ev.target.dataset.si,'reps',+ev.target.value||0)));
   el.querySelectorAll('.w-set-skip').forEach(b=>b.addEventListener('click',ev=>{ev.stopPropagation();toggleSetSkipped(+ev.currentTarget.dataset.ei,+ev.currentTarget.dataset.si)}));
   el.querySelectorAll('.w-set-copy').forEach(b=>b.addEventListener('click',ev=>{ev.stopPropagation();copySetFromAbove(+ev.currentTarget.dataset.ei,+ev.currentTarget.dataset.si)}));
+  el.querySelectorAll('.w-set-copylast').forEach(b=>b.addEventListener('click',ev=>{ev.stopPropagation();copySetFromLastWeek(+ev.currentTarget.dataset.ei)}));
   el.querySelectorAll('.w-adj').forEach(b=>b.addEventListener('click',ev=>{ev.stopPropagation();adjustWeight(+ev.currentTarget.dataset.ei,+ev.currentTarget.dataset.si,+ev.currentTarget.dataset.delta)}));
   el.querySelectorAll('.w-rep-adj').forEach(b=>b.addEventListener('click',ev=>{ev.stopPropagation();adjustReps(+ev.currentTarget.dataset.ei,+ev.currentTarget.dataset.si,+ev.currentTarget.dataset.delta)}));
   el.querySelectorAll('.w-ex-swap').forEach(b=>b.addEventListener('click',ev=>{ev.stopPropagation();openExercisePicker(+ev.currentTarget.dataset.ei)}));
@@ -5594,6 +5605,21 @@ function copySetFromAbove(ei,si){
   const ex=activeWorkoutSession.exercises[ei];if(!ex)return;
   const above=ex.sets[si-1];if(!above)return;
   ex.sets[si]={weight:above.weight,reps:above.reps,skipped:false};
+  commitActiveSession();
+  renderWorkoutBody();
+}
+
+// Copy last week's set 1 into this exercise's set 1 only. Pairs with the ↑
+// copy-from-above on sets 2-N so the user can quickly fill the opener and
+// then chain down without retyping anything.
+function copySetFromLastWeek(ei){
+  if(!activeWorkoutSession)return;
+  const ex=activeWorkoutSession.exercises[ei];if(!ex||!ex.sets[0])return;
+  const last=lastSessionFor(activeWorkoutDayId);
+  const lastEx=last&&last.exercises.find(e=>e.name===ex.name);
+  const src=lastEx&&lastEx.sets&&lastEx.sets[0];
+  if(!src||src.skipped||(!+src.weight&&!+src.reps)){toast('No prior set 1 to copy');return;}
+  ex.sets[0]={weight:+src.weight||0,reps:+src.reps||0,skipped:false};
   commitActiveSession();
   renderWorkoutBody();
 }
