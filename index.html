@@ -125,6 +125,18 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);fon
 .food-ta{width:100%;background:var(--s1);border:1.5px solid var(--border);border-radius:14px;padding:11px 14px;color:var(--text);font-family:'Space Grotesk',sans-serif;font-size:14px;outline:none;transition:border-color .2s,box-shadow .2s;display:block}
 .food-ta:focus{border-color:var(--lime);box-shadow:0 0 0 3px rgba(31,194,192,.15)}
 .food-ta::placeholder{color:var(--muted2)}
+/* Workout set inputs: make ghost-hint (placeholder) values look obviously
+   different from typed values. Empty rows = dashed faded; filled rows =
+   lime-tinted background + bold so a logged set screams "done". */
+.w-set-w::placeholder,.w-set-r::placeholder,.w-cardio-min::placeholder{
+  color:var(--muted2);font-style:italic;opacity:.4;font-weight:400;
+}
+.w-set-w:placeholder-shown,.w-set-r:placeholder-shown,.w-cardio-min:placeholder-shown{
+  background:transparent!important;border-style:dashed!important;color:var(--muted2)!important;
+}
+.w-set-w:not(:placeholder-shown),.w-set-r:not(:placeholder-shown),.w-cardio-min:not(:placeholder-shown){
+  background:rgba(163,230,53,.14)!important;border-color:var(--lime)!important;border-style:solid!important;color:var(--text)!important;font-weight:700!important;
+}
 .search-results{position:absolute;top:100%;left:0;right:0;background:var(--s2);border:1.5px solid var(--lime);border-radius:0 0 14px 14px;z-index:50;max-height:240px;overflow-y:auto;display:none;box-shadow:var(--shadow-pop)}
 .search-results.open{display:block}
 .sr-item{padding:10px 14px;border-bottom:1px solid var(--border);cursor:pointer;display:flex;justify-content:space-between;align-items:center}
@@ -1614,7 +1626,7 @@ function J(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v!=null?v
 function S(k,v){localStorage.setItem(k,JSON.stringify(v))}
 
 // ══ SERVICE WORKER ══
-const APP_VERSION='v90 · 2026-04-28';
+const APP_VERSION='v91 · 2026-06-01';
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('/Fuelog/sw.js').then(reg=>{
     swReg=reg;
