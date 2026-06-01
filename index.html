@@ -1614,7 +1614,7 @@ function J(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v!=null?v
 function S(k,v){localStorage.setItem(k,JSON.stringify(v))}
 
 // ══ SERVICE WORKER ══
-const APP_VERSION='v89 · 2026-04-28';
+const APP_VERSION='v90 · 2026-04-28';
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('/Fuelog/sw.js').then(reg=>{
     swReg=reg;
@@ -5298,38 +5298,45 @@ function renderExerciseCard(ex,ei,locked){
       //   hint   (last wk) → italic faded numbers, dashed border — clearly a
       //                      suggestion, not a saved value.
       //   empty            → dot, muted, plain border.
-      let cellStyle, cellBorder, cellColor, cellWeight;
+      let cellStyle, cellBorder, cellColor, cellWeight, cellSize;
       if(skip){
         cellStyle='background:transparent';
         cellBorder=`1px solid var(--border)`;
         cellColor='var(--muted2)';
         cellWeight=400;
+        cellSize='10px';
       }else if(filled){
         // Colour by performance vs target / strong:
         //   ≥ strong → gold (you crushed it)
         //   ≥ target → lime (on track)
         //   otherwise → teal (logged, below target)
+        // Stronger saturation + bigger font + heavier weight so a logged
+        // cell visibly pops next to the ghost-hint placeholders.
         const cw=+set.weight||0;
         let bg,accent;
-        if(!isMob&&strg&&cw>=strg){bg='rgba(255,200,87,.22)';accent='#FFC857';}
-        else if(!isMob&&tgt&&cw>=tgt){bg='rgba(163,230,53,.18)';accent='var(--lime)';}
-        else{accent=pair.color||badgeColor;bg='rgba(31,194,192,.18);';}
-        cellStyle=`background:${bg};box-shadow:inset 0 0 0 1px ${accent}`;
+        if(!isMob&&strg&&cw>=strg){bg='rgba(255,200,87,.34)';accent='#FFC857';}
+        else if(!isMob&&tgt&&cw>=tgt){bg='rgba(163,230,53,.28)';accent='var(--lime)';}
+        else{accent=pair.color||badgeColor;bg='rgba(31,194,192,.28)';}
+        cellStyle=`background:${bg};box-shadow:inset 0 0 0 1.5px ${accent}`;
         cellBorder=`1px solid ${accent}`;
         cellColor='var(--text)';
         cellWeight=800;
+        cellSize='11.5px';
       }else if(isHint){
-        cellStyle='background:transparent;opacity:.6;font-style:italic';
-        cellBorder='1px dashed var(--border2,var(--border))';
-        cellColor='var(--muted)';
+        // Way more washed out than before so it never reads as "logged".
+        cellStyle='background:transparent;opacity:.35;font-style:italic';
+        cellBorder='1px dashed var(--border)';
+        cellColor='var(--muted2)';
         cellWeight=400;
+        cellSize='9px';
       }else{
         cellStyle='background:transparent';
         cellBorder='1px solid var(--border)';
         cellColor='var(--muted2)';
         cellWeight=400;
+        cellSize='10px';
       }
-      return `<div style="flex:1;min-width:0;text-align:center;padding:4px 2px;${cellStyle};border:${cellBorder};border-radius:5px;font-size:10px;color:${cellColor};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:${cellWeight}">${text}</div>`;
+      return `<div style="flex:1;min-width:0;text-align:center;padding:5px 2px;${cellStyle};border:${cellBorder};border-radius:5px;font-size:${cellSize};color:${cellColor};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:${cellWeight};letter-spacing:${filled?'.01em':'0'}">${text}</div>`;
     }).join('');
     const rowCursor=locked?'default':'pointer';
     const chevron=locked?'':`<span style="color:var(--muted);font-size:10px;flex-shrink:0">▾</span>`;
