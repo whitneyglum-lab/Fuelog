@@ -1,4 +1,4 @@
-const CACHE = 'fuelog-v90';
+const CACHE = 'fuelog-v91';
 const ASSETS = [
   '/Fuelog/',
   '/Fuelog/index.html',
