@@ -700,9 +700,28 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);fon
     <div class="modal-handle"></div>
     <div class="modal-title">📜 Workout History</div>
     <div style="font-size:12px;color:var(--muted);margin-bottom:10px;line-height:1.4">Tap <b>✎</b> to jump to that session for editing. Tap <b>✕</b> to delete it permanently.</div>
-    <div id="history-list" style="max-height:52vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px"></div>
+    <div style="display:flex;gap:6px;margin-bottom:8px;align-items:center;flex-wrap:wrap">
+      <select id="history-range" class="field-input" style="flex:1;margin:0;min-width:140px" onchange="onHistoryRangeChange()">
+        <option value="all" selected>All time</option>
+        <option value="30">Last 30 days</option>
+        <option value="90">Last 90 days</option>
+        <option value="year">This year</option>
+        <option value="custom">Custom range…</option>
+      </select>
+      <span id="history-count" style="font-size:11px;color:var(--muted);flex-shrink:0"></span>
+    </div>
+    <div id="history-custom-range" style="display:none;gap:6px;margin-bottom:8px;align-items:center">
+      <input type="date" id="history-from" onchange="renderHistoryList()" style="flex:1;background:var(--s1);border:1.5px solid var(--border);border-radius:10px;padding:8px 10px;font-family:'Space Grotesk',sans-serif;font-size:13px;color:var(--text);outline:none">
+      <span style="font-size:11px;color:var(--muted)">to</span>
+      <input type="date" id="history-to" onchange="renderHistoryList()" style="flex:1;background:var(--s1);border:1.5px solid var(--border);border-radius:10px;padding:8px 10px;font-family:'Space Grotesk',sans-serif;font-size:13px;color:var(--text);outline:none">
+    </div>
+    <div id="history-list" style="max-height:44vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px"></div>
     <div style="display:flex;gap:6px;margin-top:10px">
-      <button class="btn-full secondary" onclick="exportWorkoutJournalCopyOnly()" style="flex:1">📋 Copy journal</button>
+      <button class="btn-full secondary" onclick="downloadWorkoutHistory('md')" style="flex:1">⬇️ Download .txt</button>
+      <button class="btn-full secondary" onclick="downloadWorkoutHistory('json')" style="flex:1">⬇️ Download .json</button>
+    </div>
+    <div style="display:flex;gap:6px;margin-top:6px">
+      <button class="btn-full secondary" onclick="exportWorkoutJournalCopyOnly()" style="flex:1">📋 Copy</button>
       <button class="btn-full secondary" onclick="exportWorkoutJournal()" style="flex:1">📋 Send to Coach →</button>
     </div>
     <button class="btn-full secondary" onclick="closeOverlay('overlay-history')" style="margin-top:6px">Done</button>
@@ -1626,7 +1645,7 @@ function J(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v!=null?v
 function S(k,v){localStorage.setItem(k,JSON.stringify(v))}
 
 // ══ SERVICE WORKER ══
-const APP_VERSION='v91 · 2026-06-01';
+const APP_VERSION='v92 · 2026-12-04';
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('/Fuelog/sw.js').then(reg=>{
     swReg=reg;
@@ -4656,12 +4675,66 @@ function openHistoryView(){
   renderHistoryList();
 }
 
+// Read the period filter controls and return the matching sessions, newest
+// first. Drives the history list AND every journal export/download so what
+// you see is exactly what you get.
+function getFilteredHistorySessions(){
+  const sel=document.getElementById('history-range');
+  const mode=sel?sel.value:'all';
+  let from=null,to=null;
+  const now=new Date();now.setHours(23,59,59,999);
+  if(mode==='30'||mode==='90'){
+    from=new Date();from.setDate(from.getDate()-(+mode));from.setHours(0,0,0,0);
+    to=now;
+  }else if(mode==='year'){
+    from=new Date(now.getFullYear(),0,1);
+    to=now;
+  }else if(mode==='custom'){
+    const f=document.getElementById('history-from')?.value;
+    const t=document.getElementById('history-to')?.value;
+    if(f){const[y,m,d]=f.split('-').map(Number);from=new Date(y,m-1,d);}
+    if(t){const[y,m,d]=t.split('-').map(Number);to=new Date(y,m-1,d,23,59,59,999);}
+  }
+  return [...workoutSessions].filter(s=>{
+    const ts=new Date(s.date).getTime();
+    if(!isFinite(ts))return false;
+    if(from&&ts<from.getTime())return false;
+    if(to&&ts>to.getTime())return false;
+    return true;
+  }).sort((a,b)=>new Date(b.date)-new Date(a.date));
+}
+
+function historyRangeLabel(){
+  const sel=document.getElementById('history-range');
+  const mode=sel?sel.value:'all';
+  if(mode==='30')return 'last-30-days';
+  if(mode==='90')return 'last-90-days';
+  if(mode==='year')return 'this-year';
+  if(mode==='custom'){
+    const f=document.getElementById('history-from')?.value||'start';
+    const t=document.getElementById('history-to')?.value||'now';
+    return `${f}_to_${t}`;
+  }
+  return 'all-time';
+}
+
+function onHistoryRangeChange(){
+  const sel=document.getElementById('history-range');
+  const custom=document.getElementById('history-custom-range');
+  if(custom)custom.style.display=sel&&sel.value==='custom'?'flex':'none';
+  renderHistoryList();
+}
+
 function renderHistoryList(){
   const el=document.getElementById('history-list');
   if(!el)return;
-  const list=[...workoutSessions].sort((a,b)=>new Date(b.date)-new Date(a.date));
+  const list=getFilteredHistorySessions();
+  const countEl=document.getElementById('history-count');
+  if(countEl)countEl.textContent=list.length===workoutSessions.length
+    ?`${list.length} session${list.length===1?'':'s'}`
+    :`${list.length} of ${workoutSessions.length}`;
   if(!list.length){
-    el.innerHTML='<div style="font-size:12px;color:var(--muted);text-align:center;padding:24px 8px;line-height:1.5">No logged sessions yet.<br>Log a workout and it\'ll appear here.</div>';
+    el.innerHTML='<div style="font-size:12px;color:var(--muted);text-align:center;padding:24px 8px;line-height:1.5">No sessions in this period.<br>Widen the range or log a workout.</div>';
     return;
   }
   el.innerHTML=list.map(s=>{
@@ -4781,8 +4854,36 @@ function buildSessionExportText(s){
   return `# Workout session\n\n${formatWorkoutSession(s,true)}`;
 }
 function buildJournalExportText(){
-  const sorted=[...workoutSessions].sort((a,b)=>new Date(b.date)-new Date(a.date));
+  // Respects the History overlay's period filter when it's open; falls back
+  // to everything otherwise (getFilteredHistorySessions defaults to 'all').
+  const sorted=getFilteredHistorySessions();
   return `# Workout journal (${sorted.length} session${sorted.length===1?'':'s'})\n\n`+sorted.map(s=>formatWorkoutSession(s,false)).join('\n\n');
+}
+
+// Download the filtered workout history as a file. fmt='md' gives the
+// readable markdown journal; fmt='json' gives the raw session objects
+// (full fidelity — weights, reps, targets, pair colours), suitable for
+// backup or re-analysis in a spreadsheet / by the coach chat.
+function downloadWorkoutHistory(fmt){
+  const list=getFilteredHistorySessions();
+  if(!list.length){toast('No sessions in this period');return;}
+  let content,mime,ext;
+  if(fmt==='json'){
+    content=JSON.stringify(list,null,2);
+    mime='application/json';ext='json';
+  }else{
+    content=`# Workout journal (${list.length} session${list.length===1?'':'s'})\n\n`+list.map(s=>formatWorkoutSession(s,true)).join('\n\n');
+    mime='text/plain';ext='txt';
+  }
+  const stamp=new Date().toISOString().slice(0,10);
+  const fname=`fuelog-workouts-${historyRangeLabel()}-${stamp}.${ext}`;
+  const blob=new Blob([content],{type:mime});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;a.download=fname;
+  document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(url);a.remove();},200);
+  toast(`Downloaded ${list.length} session${list.length===1?'':'s'} ✓`,2500);
 }
 
 async function exportWorkoutSessionToCoach(){
@@ -4803,14 +4904,14 @@ async function exportWorkoutSessionCopyOnly(){
 }
 
 async function exportWorkoutJournal(){
-  if(!workoutSessions.length){toast('No sessions logged yet');return;}
+  if(!getFilteredHistorySessions().length){toast('No sessions in this period');return;}
   const text=buildJournalExportText();
   const ok=await copyToClipboard(text);
   if(ok){toast('Journal copied → opening Coach',2500);setTimeout(()=>{window.open(COACH_URL,'_blank');},600);}
   else prompt('Copy this and paste into the Coach:',text);
 }
 async function exportWorkoutJournalCopyOnly(){
-  if(!workoutSessions.length){toast('No sessions logged yet');return;}
+  if(!getFilteredHistorySessions().length){toast('No sessions in this period');return;}
   const text=buildJournalExportText();
   const ok=await copyToClipboard(text);
   if(ok)toast('Journal copied to clipboard ✓',2500);
