@@ -797,6 +797,10 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);fon
       <input class="goal-inp" type="password" id="g-api-key" placeholder="sk-ant-api03-..." style="width:100%;text-align:left;font-size:12px;" onchange="saveGoals()">
       <div id="api-key-status" style="font-size:11px;color:var(--muted)"></div>
     </div>
+    <div class="goal-row" style="flex-direction:column;align-items:flex-start;gap:8px">
+      <div class="goal-info"><div class="gl">Coach Chat URL</div><div class="gs">Your Claude chat for the Coach buttons · leave blank for default</div></div>
+      <input class="goal-inp" type="url" id="g-coach-url" placeholder="https://claude.ai/chat/..." style="width:100%;text-align:left;font-size:12px;" onchange="saveGoals()">
+    </div>
     <div class="goal-section-title">Display Options</div>
     <div class="goal-row"><div class="goal-info"><div class="gl">Water Tracker</div><div class="gs">Show on Today tab</div></div><input type="checkbox" id="tog-water" onchange="saveToggles()" style="width:20px;height:20px;cursor:pointer"></div>
     <div class="goal-row"><div class="goal-info"><div class="gl">Streak Counter</div><div class="gs">Show streaks on Today tab</div></div><input type="checkbox" id="tog-streaks" checked onchange="saveToggles()" style="width:20px;height:20px;cursor:pointer"></div>
@@ -1263,6 +1267,10 @@ const SLOTS=['breakfast','lunch','snack','dinner'];
 const SLOT_LABELS={breakfast:'First Meal',lunch:'Lunch',snack:'Snack',dinner:'Dinner'};
 const SLOT_ICONS={breakfast:'🌅',lunch:'☀️',snack:'🍎',dinner:'🌙'};
 const COACH_URL='https://claude.ai/chat/10a6caeb-0cf3-4c56-9668-fd1b3ea4706f';
+// User-overridable in Goals → "Coach Chat URL". Falls back to the baked-in
+// default, so a fresh copy of the app (or a new chat after the old one
+// fills up) only needs a settings change, not a code edit.
+function getCoachUrl(){return (goals&&goals.coachUrl)||COACH_URL;}
 const COURSES=['breakfast','main','side','snack','dessert','none'];
 const COURSE_LABELS={breakfast:'Breakfast',main:'Main Dish',side:'Side Dish',snack:'Snack',dessert:'Dessert',none:'No Course'};
 // Playa Bloom recipe-tile palette — warm, saturated, matches the app theme
@@ -1451,6 +1459,32 @@ let dailyWater=J('fl_water_'+getActiveDayKey(),0);
 let burnKcal=J('fl_burn_'+getActiveDayKey(),0);
 let dailyNotes=J('fl_notes_'+getActiveDayKey(),'');
 let suppChecks=J('fl_supp_'+getActiveDayKey(),{});
+
+// ══ DAY ROLLOVER ══
+// The per-day state above is loaded once at startup. A PWA kept open in the
+// app switcher overnight still has YESTERDAY's entries in memory — so the
+// first "addEntry" after midnight would save yesterday's whole food log
+// under today's key, duplicating an entire day. Detect the date change and
+// reload all per-day state before any write can go wrong.
+let loadedDayStamp=new Date().toDateString();
+function checkDayRollover(){
+  const nowStamp=new Date().toDateString();
+  if(nowStamp===loadedDayStamp)return false;
+  loadedDayStamp=nowStamp;
+  const key=getActiveDayKey();
+  entries=J('fl_e_'+key,[]);
+  dailyWater=J('fl_water_'+key,0);
+  burnKcal=J('fl_burn_'+key,0);
+  dailyNotes=J('fl_notes_'+key,'');
+  suppChecks=J('fl_supp_'+key,{});
+  const bEl=document.getElementById('burn-inp');if(bEl)bEl.value=burnKcal||'';
+  const nEl=document.getElementById('daily-notes');if(nEl)nEl.value=dailyNotes||'';
+  try{render();buildWeek();}catch{}
+  toast('🌅 New day — fresh log started');
+  return true;
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkDayRollover();});
+window.addEventListener('focus',checkDayRollover);
 
 // ══ Hoisted misc state ══
 // All of the below used to be declared ad-hoc further down the file. Init
@@ -1642,10 +1676,23 @@ let wkoutEditExerciseIdx=-1;
 let savedSessionUnlocked=false;
 
 function J(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v!=null?v:d}catch{return d}}
-function S(k,v){localStorage.setItem(k,JSON.stringify(v))}
+// Guarded write: if localStorage is full (QuotaExceededError) every save in
+// the app silently fails from then on — surface it loudly instead. Warn
+// once per session so the toast doesn't spam on every keystroke.
+let _quotaWarned=false;
+function S(k,v){
+  try{
+    localStorage.setItem(k,JSON.stringify(v));
+  }catch(e){
+    if(!_quotaWarned){
+      _quotaWarned=true;
+      toast('⚠️ Storage full — data is NOT saving! Delete recipe photos or old data, then Export a backup.',6000);
+    }
+  }
+}
 
 // ══ SERVICE WORKER ══
-const APP_VERSION='v92 · 2026-12-04';
+const APP_VERSION='v93 · 2026-12-04';
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('/Fuelog/sw.js').then(reg=>{
     swReg=reg;
@@ -1688,7 +1735,7 @@ document.getElementById('today-date-sub').textContent=new Date().toLocaleDateStr
 loadGoalsForm();renderSlots();render();buildWeek();renderSuppManager();renderNutrientToggles();applyToggles();updateDayHeader();
 // Wire the coach link from the constant so updating COACH_URL is the only
 // place we have to change to point at a different chat.
-(function(){const a=document.getElementById('coach-link');if(a)a.href=COACH_URL;})();
+(function(){const a=document.getElementById('coach-link');if(a)a.href=getCoachUrl();})();
 // Load saved notes + burn
 const nEl=document.getElementById('daily-notes');if(nEl)nEl.value=dailyNotes;
 const bEl=document.getElementById('burn-inp');if(bEl){bEl.value=burnKcal||'';updateNetDisplay();}
@@ -1743,6 +1790,7 @@ function loadGoalsForm(){
   f('g-t-lunch',goals.t_lunch||'14:00');
   f('g-t-dinner',goals.t_dinner||'19:00');
   f('g-api-key',goals.apiKey||'');
+  f('g-coach-url',goals.coachUrl||'');
   updateApiKeyStatus();
 }
 function saveGoals(){
@@ -1758,9 +1806,12 @@ function saveGoals(){
     t_breakfast:document.getElementById('g-t-breakfast').value||'12:00',
     t_lunch:document.getElementById('g-t-lunch').value||'14:00',
     t_dinner:document.getElementById('g-t-dinner').value||'19:00',
-    apiKey:document.getElementById('g-api-key').value.trim()
+    apiKey:document.getElementById('g-api-key').value.trim(),
+    coachUrl:(document.getElementById('g-coach-url')?.value||'').trim()
   };
   S('fl_goals',goals);render();buildWeek();updateApiKeyStatus();
+  // Re-wire the coach link in case the URL changed.
+  const cl=document.getElementById('coach-link');if(cl)cl.href=getCoachUrl();
 }
 function updateApiKeyStatus(){
   const key=goals.apiKey||'';
@@ -1840,7 +1891,7 @@ async function exportTodayToCoach(){
   const ok=await copyToClipboard(text);
   if(ok){
     toast('Day copied → opening Coach',2500);
-    setTimeout(()=>{window.open(COACH_URL,'_blank');},600);
+    setTimeout(()=>{window.open(getCoachUrl(),'_blank');},600);
   }else{
     // Fallback: stash in a hidden textarea, let the user copy manually.
     prompt('Copy this and paste into the Coach:',text);
@@ -2126,7 +2177,7 @@ Use USDA FoodData Central values. vita=Vitamin A % DV; iron in mg; sodium in mg;
 }
 
 // ══ ADD/DELETE ENTRIES ══
-function addEntry(e){entries.push(e);S('fl_e_'+getActiveDayKey(),entries);render()}
+function addEntry(e){checkDayRollover();entries.push(e);S('fl_e_'+getActiveDayKey(),entries);render()}
 function deleteEntry(id){
   // If this is a supplement entry, also uncheck it in today's checklist so the
   // pill doesn't look 'taken' after the user removes the log.
@@ -2642,8 +2693,29 @@ function handleRecipePhoto(e){
   const file=e.target.files[0];if(!file)return;
   const reader=new FileReader();
   reader.onload=ev=>{
-    recipePhotoData=ev.target.result;
-    document.getElementById('rm-photo-wrap').innerHTML=`<img src="${recipePhotoData}">`;
+    // Downscale + JPEG-compress before storing. A raw phone photo is
+    // 4-6 MB as a data URL — one of those can fill the entire ~5 MB
+    // localStorage quota and silently break every save in the app.
+    // 900px / q0.72 lands around 60-150 KB and looks fine in the cards.
+    const img=new Image();
+    img.onload=()=>{
+      try{
+        const MAX=900;
+        let w=img.width,h=img.height;
+        if(w>MAX||h>MAX){const sc=MAX/Math.max(w,h);w=Math.round(w*sc);h=Math.round(h*sc);}
+        const c=document.createElement('canvas');c.width=w;c.height=h;
+        c.getContext('2d').drawImage(img,0,0,w,h);
+        recipePhotoData=c.toDataURL('image/jpeg',0.72);
+      }catch{
+        recipePhotoData=ev.target.result; // canvas blocked — keep original
+      }
+      document.getElementById('rm-photo-wrap').innerHTML=`<img src="${recipePhotoData}">`;
+    };
+    img.onerror=()=>{
+      recipePhotoData=ev.target.result;
+      document.getElementById('rm-photo-wrap').innerHTML=`<img src="${recipePhotoData}">`;
+    };
+    img.src=ev.target.result;
   };
   reader.readAsDataURL(file);
 }
@@ -3157,20 +3229,50 @@ function buildWeek(){
 async function callClaude(system,userMsg){
   const key=goals.apiKey||'';
   if(!key){throw new Error('No API key set. Go to Goals tab.')}
-  const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,system,messages:[{role:'user',content:userMsg}]})});
-  const data=await res.json();
-  if(data.error)throw new Error(data.error.message);
-  return data.content[0].text;
+  // claude-opus-5-5 is the current Opus (cheaper than the retired Sonnet 4
+  // this app launched on). Thinking is adaptive-on by default; effort "low"
+  // keeps these simple nutrition lookups fast and cheap, and max_tokens has
+  // headroom so thinking + a long JSON array never truncate mid-response.
+  const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:'claude-opus-5-5',max_tokens:4000,output_config:{effort:'low'},system,messages:[{role:'user',content:userMsg}]})});
+  let data=null;
+  try{data=await res.json();}catch{}
+  if(data&&data.error)throw new Error(data.error.message);
+  if(!res.ok)throw new Error('API error '+res.status);
+  // Current models can return thinking blocks before the text block —
+  // content[0] is no longer guaranteed to be the answer.
+  const textBlock=(data.content||[]).find(b=>b.type==='text');
+  if(!textBlock)throw new Error('No text in response (stop: '+(data.stop_reason||'?')+')');
+  return textBlock.text;
 }
 
 // ══ UTILS ══
 function exportData(){
-  const data={version:2,exported:new Date().toISOString(),goals:goals,recipes:recipes,savedMeals:savedMeals,foodLibrary:foodLibrary,supplements:supplements,nutrientToggles:nutrientToggles,appToggles:appToggles,entries:{}};
-  for(let i=0;i<30;i++){
-    const d=new Date();d.setDate(d.getDate()-i);
-    const key=d.toDateString();
-    const dayE=J('fl_e_'+key,[]);
-    if(dayE.length) data.entries[key]=dayE;
+  // v3 backup: actually complete. v2 exported only 30 days of food and NO
+  // workout data — restoring from one silently lost the whole journal.
+  // The API key is deliberately stripped so a backup file can be shared
+  // (e.g. seeding a copy of the app for someone else) without leaking it.
+  const data={
+    version:3,exported:new Date().toISOString(),
+    goals:{...goals,apiKey:''},
+    recipes,savedMeals,foodLibrary,supplements,nutrientToggles,appToggles,
+    ingredientLibrary:ingredientLibrary||[],
+    workoutSessions,workoutRoutines,
+    favoriteExercises:[...favoriteExercises],
+    entries:{},days:{}
+  };
+  // Scan every stored day instead of looping a fixed window.
+  for(let i=0;i<localStorage.length;i++){
+    const k=localStorage.key(i);
+    if(!k)continue;
+    if(k.startsWith('fl_e_')){
+      const v=J(k,[]);
+      if(v.length)data.entries[k.slice(5)]=v;
+    }else if(/^fl_(burn|fasted|notes|water|supp)_/.test(k)){
+      const v=J(k,null);
+      // Keep anything truthy (burn>0, fasted=true, notes text, water>0,
+      // non-empty supplement checklists).
+      if(v&&(typeof v!=='object'||Object.keys(v).length))data.days[k]=v;
+    }
   }
   const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob);
@@ -3190,7 +3292,7 @@ function importData(e){
 
       const importGoals=confirm('Import goals/targets from backup?\n(Cancel to keep your current goals)');
 
-      let added={entries:0,recipes:0,meals:0,foods:0};
+      let added={entries:0,recipes:0,meals:0,foods:0,workouts:0};
 
       // GOALS — only if user confirmed
       if(importGoals){
@@ -3244,8 +3346,48 @@ function importData(e){
         entries=J('fl_e_'+getActiveDayKey(),[]);
       }
 
+      // v3 FIELDS — workout journal + per-day metadata. Older v2 backups
+      // just don't have these keys, so this block is a no-op for them.
+      if(Array.isArray(data.workoutSessions)&&data.workoutSessions.length){
+        const existingIds=new Set(workoutSessions.map(s=>s.id));
+        const newSessions=data.workoutSessions.filter(s=>s&&!existingIds.has(s.id));
+        if(newSessions.length){
+          workoutSessions=[...workoutSessions,...newSessions];
+          S('fl_wkt_sessions',workoutSessions);
+          added.workouts=newSessions.length;
+        }
+      }
+      if(Array.isArray(data.workoutRoutines)&&data.workoutRoutines.length){
+        // Backup wins on matching ids (it's a restore), new ids are added.
+        data.workoutRoutines.forEach(br=>{
+          const i=workoutRoutines.findIndex(r=>r.id===br.id);
+          if(i>=0)workoutRoutines[i]=br;
+          else workoutRoutines.splice(Math.max(0,workoutRoutines.findIndex(r=>r.id==='blank')),0,br);
+        });
+        S('fl_wkt_routines',workoutRoutines);
+      }
+      if(Array.isArray(data.favoriteExercises)&&data.favoriteExercises.length){
+        data.favoriteExercises.forEach(n=>favoriteExercises.add(n));
+        saveFavoriteExercises();
+      }
+      if(Array.isArray(data.ingredientLibrary)&&data.ingredientLibrary.length&&Array.isArray(ingredientLibrary)){
+        const have=new Set(ingredientLibrary.map(x=>(x.name||'').toLowerCase()));
+        data.ingredientLibrary.forEach(x=>{if(x&&x.name&&!have.has(x.name.toLowerCase()))ingredientLibrary.push(x);});
+        S('fl_ingredients',ingredientLibrary);
+      }
+      if(data.days&&typeof data.days==='object'){
+        Object.keys(data.days).forEach(k=>{
+          // Only valid fl_-prefixed per-day keys; don't overwrite local data.
+          if(!/^fl_(burn|fasted|notes|water|supp)_/.test(k))return;
+          if(localStorage.getItem(k)==null)S(k,data.days[k]);
+        });
+        burnKcal=J('fl_burn_'+getActiveDayKey(),0);
+        dailyWater=J('fl_water_'+getActiveDayKey(),0);
+        suppChecks=J('fl_supp_'+getActiveDayKey(),{});
+      }
+
       render();buildWeek();renderRecipes();
-      toast(`Imported: ${added.recipes} recipes, ${added.entries} log entries, ${added.meals} saved meals`);
+      toast(`Imported: ${added.recipes} recipes, ${added.entries} log entries, ${added.meals} saved meals${added.workouts?`, ${added.workouts} workouts`:''}`);
     }catch(err){toast('Import failed — check file format');}
   };
   reader.readAsText(file);
@@ -4891,7 +5033,7 @@ async function exportWorkoutSessionToCoach(){
   if(!s){toast('No session to export');return;}
   const text=buildSessionExportText(s);
   const ok=await copyToClipboard(text);
-  if(ok){toast('Session copied → opening Coach',2500);setTimeout(()=>{window.open(COACH_URL,'_blank');},600);}
+  if(ok){toast('Session copied → opening Coach',2500);setTimeout(()=>{window.open(getCoachUrl(),'_blank');},600);}
   else prompt('Copy this and paste into the Coach:',text);
 }
 async function exportWorkoutSessionCopyOnly(){
@@ -4907,7 +5049,7 @@ async function exportWorkoutJournal(){
   if(!getFilteredHistorySessions().length){toast('No sessions in this period');return;}
   const text=buildJournalExportText();
   const ok=await copyToClipboard(text);
-  if(ok){toast('Journal copied → opening Coach',2500);setTimeout(()=>{window.open(COACH_URL,'_blank');},600);}
+  if(ok){toast('Journal copied → opening Coach',2500);setTimeout(()=>{window.open(getCoachUrl(),'_blank');},600);}
   else prompt('Copy this and paste into the Coach:',text);
 }
 async function exportWorkoutJournalCopyOnly(){
