@@ -1,0 +1,74 @@
+FUELOG RECOVERY STEPS
+=====================
+
+Goal: turn on the app at its new address, temporarily bring back the old
+address so you can export ALL your data (food logs, recipes, meals), then
+import it into the new app.
+
+IMPORTANT: Do NOT delete the old Fuelog icon from your phone's home screen
+until the very end. Deleting it can delete the stored data.
+
+You need the GitHub CLI ("gh") installed on the work computer.
+Everywhere you see WORKUSER below, type your WORK GitHub username instead.
+
+
+STEP 1 - Turn on the new app (log in as your PERSONAL account)
+--------------------------------------------------------------
+
+gh auth login
+   (choose GitHub.com, then log in as whitneyglum-lab)
+
+gh repo edit whitneyglum-lab/Fuelog --visibility public --accept-visibility-change-consequences
+
+gh api -X POST repos/whitneyglum-lab/Fuelog/pages -f 'source[branch]=main' -f 'source[path]=/'
+
+
+STEP 2 - Bring the old address back temporarily (log in as your WORK account)
+-----------------------------------------------------------------------------
+
+gh auth login
+   (log in as WORKUSER this time)
+
+gh repo clone whitneyglum-lab/Fuelog fuelog-tmp
+
+cd fuelog-tmp
+
+gh repo create Fuelog --public --source=. --remote=work --push
+
+gh api -X POST repos/WORKUSER/Fuelog/pages -f 'source[branch]=main' -f 'source[path]=/'
+
+Now wait about 2 minutes for both sites to come up.
+
+If either "gh api ... /pages" command shows an error, turn Pages on by hand
+in that repo on github.com instead:
+   Settings -> Pages -> Deploy from a branch -> main -> / (root) -> Save
+
+
+STEP 3 - On your phone
+----------------------
+
+1. Open the OLD Fuelog icon on your home screen.
+   Your food logs, recipes and saved meals should all be there.
+2. Go to Goals -> "Export All Data". Save the file.
+3. In your browser, open:  https://whitneyglum-lab.github.io/Fuelog/
+   Then add it to your home screen (Share -> Add to Home Screen).
+4. In the NEW app, go to Goals -> "Import Data" and pick the file from step 2.
+   Tap OK when it asks about importing goals.
+5. Re-enter your Anthropic API key in Goals (backups don't include it).
+
+
+STEP 4 - Clean up (only after everything shows up in the new app)
+-----------------------------------------------------------------
+
+While still logged in as the WORK account:
+
+gh repo delete WORKUSER/Fuelog --yes
+
+Then delete the OLD Fuelog icon from your phone's home screen.
+
+
+IF THE OLD APP OPENS EMPTY
+--------------------------
+Your workouts can still be recovered from the workout journal export
+(fuelog-workouts-all-time-2026-12-04.txt). Ask Claude to convert it into
+a backup file that the app's Import button accepts.
